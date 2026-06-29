@@ -1,36 +1,59 @@
 package com.district4.commerce.model;
 
-import java.math.BigDecimal;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import jakarta.persistence.*;
+
+import java.util.ArrayList;
 import java.util.List;
 
+@Entity
+@Table(name = "products")
 public class Product {
-    private String id;
-    private String name;
-    private String category;
-    private String description;
-    private BigDecimal price;
-    private List<String> sizes;
-    private String color;
-    private String printifyProductId;
 
-    public Product(String id, String name, String category, String description,
-                   BigDecimal price, List<String> sizes, String color, String printifyProductId) {
+    @Id
+    private String id;
+
+    @Column(nullable = false)
+    private String title;
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    /** Price in cents to avoid floating-point errors. */
+    @Column(nullable = false)
+    private Integer price;
+
+    private String imageUrl;
+
+    @OneToMany(
+        mappedBy = "product",
+        cascade = CascadeType.ALL,
+        orphanRemoval = true,
+        fetch = FetchType.EAGER
+    )
+    @JsonManagedReference
+    private List<Variant> variants = new ArrayList<>();
+
+    protected Product() {}
+
+    public Product(String id, String title, String description, Integer price, String imageUrl) {
         this.id = id;
-        this.name = name;
-        this.category = category;
+        this.title = title;
         this.description = description;
         this.price = price;
-        this.sizes = sizes;
-        this.color = color;
-        this.printifyProductId = printifyProductId;
+        this.imageUrl = imageUrl;
     }
 
     public String getId() { return id; }
-    public String getName() { return name; }
-    public String getCategory() { return category; }
+    public String getTitle() { return title; }
     public String getDescription() { return description; }
-    public BigDecimal getPrice() { return price; }
-    public List<String> getSizes() { return sizes; }
-    public String getColor() { return color; }
-    public String getPrintifyProductId() { return printifyProductId; }
+    public Integer getPrice() { return price; }
+    public String getImageUrl() { return imageUrl; }
+    public List<Variant> getVariants() { return variants; }
+
+    public void setTitle(String title) { this.title = title; }
+    public void setDescription(String description) { this.description = description; }
+    public void setPrice(Integer price) { this.price = price; }
+    public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+    public void setVariants(List<Variant> variants) { this.variants = variants; }
 }

@@ -1,10 +1,13 @@
 package com.district4.commerce.controller;
 
 import com.district4.commerce.model.Product;
+import com.district4.commerce.repository.ProductRepository;
+import com.district4.commerce.service.PrintifySyncService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -13,63 +16,54 @@ import java.util.Map;
 @CrossOrigin(origins = "http://localhost:3000")
 public class ProductController {
 
-    private static final List<Product> DUMMY_PRODUCTS = List.of(
-        new Product(
-            "d4-tee-001",
-            "VOID DROP-SHOULDER TEE",
-            "t-shirt",
-            "Heavyweight 320gsm cotton. Drop-shoulder construction. Oversized silhouette. Garment dyed in pure void black.",
-            new BigDecimal("85.00"),
-            List.of("XS", "S", "M", "L", "XL", "XXL"),
-            "void black",
-            "printify-placeholder-001"
-        ),
-        new Product(
-            "d4-tee-002",
-            "CONCRETE DROP-SHOULDER TEE",
-            "t-shirt",
-            "Heavyweight 320gsm cotton. Drop-shoulder construction. Oversized silhouette. Washed in raw concrete grey.",
-            new BigDecimal("85.00"),
-            List.of("XS", "S", "M", "L", "XL", "XXL"),
-            "concrete grey",
-            "printify-placeholder-002"
-        ),
-        new Product(
-            "d4-hood-001",
-            "MONUMENT HOODIE",
-            "hoodie",
-            "500gsm fleece. Dropped shoulders, elongated hem, kangaroo pocket. Brushed interior. Void black.",
-            new BigDecimal("165.00"),
-            List.of("XS", "S", "M", "L", "XL", "XXL"),
-            "void black",
-            "printify-placeholder-003"
-        ),
-        new Product(
-            "d4-hood-002",
-            "MONUMENT HOODIE — ASH",
-            "hoodie",
-            "500gsm fleece. Dropped shoulders, elongated hem, kangaroo pocket. Brushed interior. Washed ash.",
-            new BigDecimal("165.00"),
-            List.of("XS", "S", "M", "L", "XL", "XXL"),
-            "washed ash",
-            "printify-placeholder-004"
-        )
-    );
+    private static final Logger log = LoggerFactory.getLogger(ProductController.class);
+
+    private final ProductRepository productRepository;
+    private final PrintifySyncService printifySyncService;
+
+    public ProductController(ProductRepository productRepository, PrintifySyncService printifySyncService) {
+        this.productRepository = productRepository;
+        this.printifySyncService = printifySyncService;
+    }
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> getAllProducts() {
+        List<Product> products = productRepository.findAll();
         return ResponseEntity.ok(Map.of(
-            "products", DUMMY_PRODUCTS,
-            "total", DUMMY_PRODUCTS.size()
+                "products", products,
+                "total", products.size()
         ));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Object> getProductById(@PathVariable String id) {
-        return DUMMY_PRODUCTS.stream()
-            .filter(p -> p.getId().equals(id))
-            .findFirst()
-            .<ResponseEntity<Object>>map(ResponseEntity::ok)
-            .orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<Product> getProductById(@PathVariable String id) {
+        return productRepository.findById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Triggers a full sync from Printify for the given shop.
+     * POST /api/products/sync?shopId=<id>  — uses the provided shopId
+     * POST /api/products/sync              — falls back to printify.shop.id in application.properties
+     */
+    @PostMapping("/sync")
+    public ResponseEntity<Map<String, Object>> sync(
+            @RequestParam(required = false) String shopId) {
+        try {
+            int count = (shopId != null && !shopId.isBlank())
+                    ? printifySyncService.syncProducts(shopId)
+                    : printifySyncService.syncProducts();
+            return ResponseEntity.ok(Map.of(
+                    "status", "ok",
+                    "synced", count
+            ));
+        } catch (Exception e) {
+            log.error("Sync failed: {}", e.getMessage());
+            return ResponseEntity.internalServerError().body(Map.of(
+                    "status", "error",
+                    "message", e.getMessage()
+            ));
+        }
     }
 }
