@@ -1,0 +1,157 @@
+package com.district4.commerce.controller;
+
+import com.district4.commerce.dto.checkout.CheckoutItem;
+import com.district4.commerce.dto.checkout.ShippingAddress;
+import com.district4.commerce.dto.printify.OrderDetails;
+import com.district4.commerce.dto.printify.OrderItem;
+import com.district4.commerce.service.PrintifySyncService;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.stripe.exception.SignatureVerificationException;
+import com.stripe.model.Event;
+import com.stripe.model.EventDataObjectDeserializer;
+import com.stripe.model.PaymentIntent;
+import com.stripe.model.StripeObject;
+import com.stripe.net.Webhook;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/webhooks")
+public class WebhookController {
+
+    private static final Logger log = LoggerFactory.getLogger(WebhookController.class);
+
+    private final PrintifySyncService printifySyncService;
+    private final ObjectMapper objectMapper;
+
+    @Value("${stripe.webhook.secret:}")
+    private String webhookSecret;
+
+    public WebhookController(PrintifySyncService printifySyncService, ObjectMapper objectMapper) {
+        this.printifySyncService = printifySyncService;
+        this.objectMapper = objectMapper;
+    }
+
+    /**
+     * Receives Stripe webhook events. The raw body is required for HMAC signature
+     * verification — do NOT let any middleware parse or buffer this differently.
+     *
+     * In local development, forward events with:
+     *   stripe listen --forward-to localhost:8080/api/webhooks/stripe
+     */
+    @PostMapping("/stripe")
+    public ResponseEntity<String> handleStripeWebhook(
+            @RequestBody String payload,
+            @RequestHeader("Stripe-Signature") String sigHeader) {
+
+        // ── 1. Verify signature ──────────────────────────────────────────────
+        if (webhookSecret == null || webhookSecret.isBlank()) {
+            log.error("STRIPE_WEBHOOK_SECRET is not configured — rejecting all webhook events");
+            return ResponseEntity.status(500).body("Webhook secret not configured");
+        }
+
+        Event event;
+        try {
+            event = Webhook.constructEvent(payload, sigHeader, webhookSecret);
+        } catch (SignatureVerificationException e) {
+            log.warn("Stripe webhook signature verification failed: {}", e.getMessage());
+            return ResponseEntity.status(400).body("Invalid signature");
+        } catch (Exception e) {
+            log.error("Failed to parse Stripe webhook payload: {}", e.getMessage());
+            return ResponseEntity.status(400).body("Malformed payload");
+        }
+
+        log.info("Stripe event received: type={} id={}", event.getType(), event.getId());
+
+        // ── 2. Route event ───────────────────────────────────────────────────
+        try {
+            switch (event.getType()) {
+                case "payment_intent.succeeded" -> handlePaymentIntentSucceeded(event);
+                case "payment_intent.payment_failed" -> handlePaymentFailed(event);
+                default -> log.debug("Unhandled Stripe event type: {}", event.getType());
+            }
+        } catch (Exception e) {
+            // Return 200 so Stripe does not retry — log for manual investigation
+            log.error("Error processing Stripe event {} [{}]: {}",
+                    event.getType(), event.getId(), e.getMessage(), e);
+        }
+
+        // Always acknowledge receipt to Stripe
+        return ResponseEntity.ok("OK");
+    }
+
+    // ── Event handlers ───────────────────────────────────────────────────────
+
+    private void handlePaymentIntentSucceeded(Event event) throws Exception {
+        PaymentIntent intent = deserializePaymentIntent(event);
+        String intentId = intent.getId();
+        Map<String, String> metadata = intent.getMetadata();
+
+        log.info("payment_intent.succeeded: intentId={} amount={} currency={}",
+                intentId, intent.getAmount(), intent.getCurrency());
+
+        String itemsJson = metadata.get("items");
+        String shippingJson = metadata.get("shipping");
+        String email = metadata.getOrDefault("email", "");
+        String shopId = metadata.getOrDefault("shopId", "");
+
+        if (itemsJson == null || itemsJson.isBlank()) {
+            log.error("Missing 'items' metadata on PaymentIntent {} — cannot fulfill order", intentId);
+            return;
+        }
+
+        if (shippingJson == null || shippingJson.isBlank() || shippingJson.equals("{}")) {
+            log.warn("Missing or empty 'shipping' metadata on PaymentIntent {} — proceeding without address", intentId);
+            shippingJson = null;
+        }
+
+        List<CheckoutItem> checkoutItems = objectMapper.readValue(
+                itemsJson, new TypeReference<>() {});
+
+        List<OrderItem> orderItems = checkoutItems.stream()
+                .map(i -> new OrderItem(i.getVariantId(), i.getQuantity()))
+                .toList();
+
+        ShippingAddress shipping = shippingJson != null
+                ? objectMapper.readValue(shippingJson, ShippingAddress.class)
+                : null;
+
+        OrderDetails orderDetails = new OrderDetails(shopId, email, shipping, orderItems, intentId);
+
+        log.info("Triggering Printify order for PaymentIntent {} ({} items)", intentId, orderItems.size());
+        String printifyOrderId = printifySyncService.createOrder(orderDetails);
+        log.info("Printify order created: {} (PaymentIntent: {})", printifyOrderId, intentId);
+    }
+
+    private void handlePaymentFailed(Event event) throws Exception {
+        PaymentIntent intent = deserializePaymentIntent(event);
+        log.warn("payment_intent.payment_failed: intentId={} lastError={}",
+                intent.getId(),
+                intent.getLastPaymentError() != null ? intent.getLastPaymentError().getMessage() : "unknown");
+    }
+
+    // ── Deserialization helper ───────────────────────────────────────────────
+
+    private PaymentIntent deserializePaymentIntent(Event event) {
+        EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
+        Optional<StripeObject> optional = deserializer.getObject();
+
+        if (optional.isEmpty()) {
+            // API version mismatch between the Stripe SDK and the account's API version.
+            // Bump stripe-java version or pin the Stripe account API version in the Dashboard.
+            throw new IllegalStateException(
+                    "Could not deserialize Stripe event data — possible API version mismatch. " +
+                    "Event type: " + event.getType() + ", apiVersion: " + event.getApiVersion());
+        }
+
+        return (PaymentIntent) optional.get();
+    }
+}

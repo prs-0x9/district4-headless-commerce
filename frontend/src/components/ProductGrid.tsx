@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { type Product, formatPrice } from "@/lib/api";
 
 interface Props {
@@ -90,9 +91,12 @@ function ProductCard({ product }: { product: Product }) {
         <span className="text-[13px] tracking-[0.1em] text-white">
           {product.price > 0 ? formatPrice(product.price) : "—"}
         </span>
-        <button className="text-[9px] tracking-[0.2em] text-[#6e6e6e] border border-[#2e2e2e] px-3 py-1.5 hover:border-white hover:text-white transition-colors duration-200 opacity-0 group-hover:opacity-100">
+        <Link
+          href={`/checkout?productId=${product.id}&variantId=${product.variants[0]?.id ?? ""}`}
+          className="text-[9px] tracking-[0.2em] text-[#6e6e6e] border border-[#2e2e2e] px-3 py-1.5 hover:border-white hover:text-white transition-colors duration-200 opacity-0 group-hover:opacity-100"
+        >
           ADD
-        </button>
+        </Link>
       </div>
     </div>
   );

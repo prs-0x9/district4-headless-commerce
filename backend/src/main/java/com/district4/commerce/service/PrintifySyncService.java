@@ -1,5 +1,6 @@
 package com.district4.commerce.service;
 
+import com.district4.commerce.dto.checkout.ShippingAddress;
 import com.district4.commerce.dto.printify.*;
 import com.district4.commerce.model.Product;
 import com.district4.commerce.model.Variant;
@@ -98,6 +99,53 @@ public class PrintifySyncService {
     @Transactional
     public int syncProducts() {
         return syncProducts(configuredShopId);
+    }
+
+    /**
+     * Creates a Printify order after a successful Stripe payment.
+     * Called by {@link com.district4.commerce.controller.WebhookController} on
+     * {@code payment_intent.succeeded} events.
+     *
+     * @param details Order details extracted from Stripe PaymentIntent metadata
+     * @return Printify order ID
+     */
+    public String createOrder(OrderDetails details) {
+        String shopId = (details.getShopId() != null && !details.getShopId().isBlank())
+                ? details.getShopId()
+                : configuredShopId;
+
+        if (shopId == null || shopId.isBlank()) {
+            throw new IllegalStateException("No Printify shopId available for order creation");
+        }
+
+        PrintifyCreateOrderRequest request = buildOrderRequest(details, shopId);
+
+        log.info("Creating Printify order for shop={} externalId={} items={}",
+                shopId, request.getExternalId(), request.getLineItems().size());
+
+        try {
+            PrintifyOrderResponse response = webClient.post()
+                    .uri("/v1/shops/{shopId}/orders.json", shopId)
+                    .bodyValue(request)
+                    .retrieve()
+                    .onStatus(
+                            status -> status.is4xxClientError(),
+                            res -> {
+                                log.error("Printify rejected order ({}): {}",
+                                        res.statusCode(), res.bodyToMono(String.class).block());
+                                return res.createException();
+                            })
+                    .bodyToMono(PrintifyOrderResponse.class)
+                    .block();
+
+            String orderId = response != null ? response.getId() : "unknown";
+            log.info("Printify order created: orderId={}", orderId);
+            return orderId;
+
+        } catch (WebClientResponseException e) {
+            log.error("Printify order creation failed: {} — {}", e.getStatusCode(), e.getResponseBodyAsString());
+            throw new RuntimeException("Printify order creation failed", e);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -210,6 +258,57 @@ public class PrintifySyncService {
             }
         }
         return map;
+    }
+
+    private PrintifyCreateOrderRequest buildOrderRequest(OrderDetails details, String shopId) {
+        // Map line items — variantId is stored as String but Printify expects a long
+        List<PrintifyLineItem> lineItems = details.getItems().stream()
+                .map(item -> {
+                    long variantId;
+                    try {
+                        variantId = Long.parseLong(item.getVariantId());
+                    } catch (NumberFormatException e) {
+                        throw new IllegalArgumentException("Invalid variantId: " + item.getVariantId(), e);
+                    }
+                    return new PrintifyLineItem(variantId, item.getQuantity());
+                })
+                .toList();
+
+        PrintifyAddressTo addressTo = mapShippingAddress(details.getShippingAddress(), details.getEmail());
+
+        PrintifyCreateOrderRequest req = new PrintifyCreateOrderRequest();
+        req.setExternalId(details.getStripePaymentIntentId());
+        req.setLabel("D4-" + (details.getStripePaymentIntentId() != null
+                ? details.getStripePaymentIntentId().substring(Math.max(0, details.getStripePaymentIntentId().length() - 8))
+                : "ORDER"));
+        req.setLineItems(lineItems);
+        req.setShippingMethod(1); // standard
+        req.setAddressTo(addressTo);
+        return req;
+    }
+
+    private PrintifyAddressTo mapShippingAddress(ShippingAddress addr, String email) {
+        PrintifyAddressTo a = new PrintifyAddressTo();
+        a.setEmail(email != null ? email : "");
+        a.setPhone(addr != null && addr.getPhone() != null ? addr.getPhone() : "");
+        a.setCountry(addr != null && addr.getCountry() != null ? addr.getCountry() : "US");
+        a.setRegion(addr != null ? addr.getState() : "");
+        a.setAddress1(addr != null ? addr.getLine1() : "");
+        a.setAddress2(addr != null && addr.getLine2() != null ? addr.getLine2() : "");
+        a.setCity(addr != null ? addr.getCity() : "");
+        a.setZip(addr != null ? addr.getPostalCode() : "");
+
+        // Split full name into first / last for Printify
+        String fullName = addr != null && addr.getName() != null ? addr.getName().trim() : "";
+        int spaceIdx = fullName.indexOf(' ');
+        if (spaceIdx > 0) {
+            a.setFirstName(fullName.substring(0, spaceIdx));
+            a.setLastName(fullName.substring(spaceIdx + 1));
+        } else {
+            a.setFirstName(fullName);
+            a.setLastName("");
+        }
+        return a;
     }
 
     private void sleep(long millis) {
