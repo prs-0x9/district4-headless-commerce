@@ -1,0 +1,11 @@
+# Backend
+backend/target/
+
+# Frontend (handled by frontend/.gitignore)
+frontend/node_modules/
+frontend/.next/
+frontend/.env*
+
+# OS
+.DS_Store
+Thumbs.db
