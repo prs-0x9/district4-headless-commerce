@@ -45,6 +45,15 @@
             <artifactId>stripe-java</artifactId>
             <version>25.3.0</version>
         </dependency>
+        <!-- spring-retry + AOP: required for @Retryable / @Recover to work via proxy -->
+        <dependency>
+            <groupId>org.springframework.retry</groupId>
+            <artifactId>spring-retry</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

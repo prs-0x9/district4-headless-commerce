@@ -2,9 +2,11 @@
 
 import { Elements } from "@stripe/react-stripe-js";
 import { loadStripe, type StripeElementsOptions } from "@stripe/stripe-js";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import CheckoutForm from "./CheckoutForm";
 import { formatPrice } from "@/lib/api";
+import { useCartStore } from "@/store/cartStore";
 
 const stripePromise = loadStripe(
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? ""
@@ -12,28 +14,33 @@ const stripePromise = loadStripe(
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
-interface Props {
-  productId: string;
-  variantId: string;
-  quantity: number;
-}
-
 interface IntentState {
   clientSecret: string | null;
   loading: boolean;
   error: string | null;
 }
 
-export default function CheckoutClient({ productId, variantId, quantity }: Props) {
+export default function CheckoutClient() {
+  const items = useCartStore((state) => state.items);
+  const clearCart = useCartStore((state) => state.clearCart);
+
+  // Snapshot items at mount — PaymentIntent is created once; cart changes
+  // after this point should not mutate the in-flight payment amount.
+  const itemsRef = useRef(items);
+
   const [intent, setIntent] = useState<IntentState>({
     clientSecret: null,
     loading: true,
     error: null,
   });
 
+  const total = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+
   useEffect(() => {
-    if (!productId || !variantId) {
-      setIntent({ clientSecret: null, loading: false, error: "No items selected." });
+    const snapshot = itemsRef.current;
+
+    if (snapshot.length === 0) {
+      setIntent({ clientSecret: null, loading: false, error: "Your cart is empty." });
       return;
     }
 
@@ -41,12 +48,16 @@ export default function CheckoutClient({ productId, variantId, quantity }: Props
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        items: [{ productId, variantId, quantity }],
-        // Shipping address is collected in the Stripe PaymentElement (address mode)
+        items: snapshot.map((i) => ({
+          productId: i.productId,
+          variantId: i.variantId,
+          quantity: i.quantity,
+        })),
       }),
     })
       .then((res) => {
-        if (!res.ok) return res.json().then((d) => Promise.reject(d.error ?? res.statusText));
+        if (!res.ok)
+          return res.json().then((d) => Promise.reject(d.error ?? res.statusText));
         return res.json();
       })
       .then((data) => {
@@ -55,7 +66,7 @@ export default function CheckoutClient({ productId, variantId, quantity }: Props
       .catch((err) => {
         setIntent({ clientSecret: null, loading: false, error: String(err) });
       });
-  }, [productId, variantId, quantity]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const appearance: StripeElementsOptions["appearance"] = {
     theme: "night",
@@ -102,9 +113,7 @@ export default function CheckoutClient({ productId, variantId, quantity }: Props
         backgroundColor: "#000000",
         boxShadow: "none",
       },
-      ".Tab:hover": {
-        color: "#ffffff",
-      },
+      ".Tab:hover": { color: "#ffffff" },
     },
   };
 
@@ -112,7 +121,7 @@ export default function CheckoutClient({ productId, variantId, quantity }: Props
     <section className="min-h-[calc(100vh-80px)] pt-32 pb-24 px-8">
       <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-16 items-start">
 
-        {/* ── Left: order summary ─────────────────────────────────────── */}
+        {/* ── Left: order summary ──────────────────────────────────────────── */}
         <div className="flex flex-col gap-12">
           <div>
             <p className="text-[11px] tracking-[0.3em] text-[#6e6e6e] mb-4">
@@ -128,25 +137,56 @@ export default function CheckoutClient({ productId, variantId, quantity }: Props
             </h1>
           </div>
 
-          {/* Order line */}
-          {productId && (
-            <div className="border border-[#1c1c1c]">
-              <div className="flex items-stretch">
-                {/* Placeholder image */}
-                <div className="w-24 shrink-0 bg-[#0a0a0a] border-r border-[#1c1c1c] flex items-center justify-center">
-                  <div className="w-8 h-8 border border-[#2e2e2e]" />
+          {/* Cart items */}
+          {items.length > 0 && (
+            <div className="border border-[#1c1c1c] divide-y divide-[#1c1c1c]">
+              {items.map((item) => (
+                <div
+                  key={`${item.productId}-${item.variantId}`}
+                  className="flex items-stretch"
+                >
+                  <div className="w-16 shrink-0 bg-[#0a0a0a] border-r border-[#1c1c1c] relative overflow-hidden">
+                    {item.imageUrl ? (
+                      <Image
+                        src={item.imageUrl}
+                        alt={item.title}
+                        fill
+                        sizes="64px"
+                        className="object-cover object-center"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="w-6 h-6 border border-[#2e2e2e]" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-col justify-center gap-1 px-5 py-4 flex-1">
+                    <span className="text-[11px] tracking-[0.1em] text-white uppercase">
+                      {item.title}
+                    </span>
+                    <span className="text-[9px] tracking-[0.15em] text-[#6e6e6e]">
+                      {[item.color?.toUpperCase(), item.size?.toUpperCase()]
+                        .filter(Boolean)
+                        .join(" / ")}
+                      {" · "}QTY {item.quantity}
+                    </span>
+                  </div>
+                  <div className="flex items-center px-5 shrink-0">
+                    <span className="text-[11px] tracking-[0.1em] text-white">
+                      {formatPrice(item.price * item.quantity)}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex flex-col justify-center gap-1 px-6 py-4 flex-1">
-                  <span className="text-[9px] tracking-[0.25em] text-[#6e6e6e]">
-                    DISTRICT 4 / DROP 001
-                  </span>
-                  <span className="text-[11px] tracking-[0.1em] text-white">
-                    {productId.toUpperCase()}
-                  </span>
-                  <span className="text-[10px] tracking-[0.1em] text-[#6e6e6e]">
-                    VARIANT: {variantId} · QTY: {quantity}
-                  </span>
-                </div>
+              ))}
+
+              {/* Total row */}
+              <div className="flex items-center justify-between px-5 py-4 bg-[#0a0a0a]">
+                <span className="text-[9px] tracking-[0.2em] text-[#6e6e6e]">
+                  TOTAL
+                </span>
+                <span className="text-[13px] tracking-[0.1em] text-white">
+                  {formatPrice(total)}
+                </span>
               </div>
             </div>
           )}
@@ -165,7 +205,7 @@ export default function CheckoutClient({ productId, variantId, quantity }: Props
           </div>
         </div>
 
-        {/* ── Right: payment form ──────────────────────────────────────── */}
+        {/* ── Right: payment form ──────────────────────────────────────────── */}
         <div className="flex flex-col gap-6">
           <div className="border-b border-[#1c1c1c] pb-4">
             <p className="text-[9px] tracking-[0.3em] text-[#6e6e6e]">PAYMENT</p>
@@ -182,7 +222,9 @@ export default function CheckoutClient({ productId, variantId, quantity }: Props
 
           {intent.error && (
             <div className="border border-red-900 px-6 py-4">
-              <p className="text-[11px] tracking-[0.15em] text-red-500">{intent.error}</p>
+              <p className="text-[11px] tracking-[0.15em] text-red-500">
+                {intent.error}
+              </p>
             </div>
           )}
 
@@ -191,7 +233,7 @@ export default function CheckoutClient({ productId, variantId, quantity }: Props
               stripe={stripePromise}
               options={{ clientSecret: intent.clientSecret, appearance }}
             >
-              <CheckoutForm />
+              <CheckoutForm onSuccess={clearCart} />
             </Elements>
           )}
         </div>

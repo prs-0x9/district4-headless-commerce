@@ -3,7 +3,11 @@
 import { PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { FormEvent, useState } from "react";
 
-export default function CheckoutForm() {
+interface Props {
+  onSuccess?: () => void;
+}
+
+export default function CheckoutForm({ onSuccess }: Props) {
   const stripe = useStripe();
   const elements = useElements();
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +38,7 @@ export default function CheckoutForm() {
 
     if (paymentIntent?.status === "succeeded") {
       setSucceeded(true);
+      onSuccess?.();
     }
 
     setProcessing(false);

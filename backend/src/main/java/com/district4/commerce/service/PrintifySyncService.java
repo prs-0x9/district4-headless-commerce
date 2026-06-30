@@ -11,8 +11,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.util.retry.Retry;
+
+import org.springframework.retry.annotation.Backoff;
+import org.springframework.retry.annotation.Recover;
+import org.springframework.retry.annotation.Retryable;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -109,6 +114,20 @@ public class PrintifySyncService {
      * @param details Order details extracted from Stripe PaymentIntent metadata
      * @return Printify order ID
      */
+    /**
+     * Retries up to 3 times with exponential backoff (2 s → 4 s → 8 s, max 30 s) on
+     * transient network or server errors. 4xx client errors (bad address, unknown
+     * variant) are excluded from retries since they will not self-heal.
+     */
+    @Retryable(
+            retryFor = WebClientException.class,
+            noRetryFor = {
+                    WebClientResponseException.BadRequest.class,
+                    WebClientResponseException.UnprocessableEntity.class,
+                    WebClientResponseException.NotFound.class
+            },
+            maxAttempts = 3,
+            backoff = @Backoff(delay = 2_000, multiplier = 2.0, maxDelay = 30_000))
     public String createOrder(OrderDetails details) {
         String shopId = (details.getShopId() != null && !details.getShopId().isBlank())
                 ? details.getShopId()
@@ -144,8 +163,18 @@ public class PrintifySyncService {
 
         } catch (WebClientResponseException e) {
             log.error("Printify order creation failed: {} — {}", e.getStatusCode(), e.getResponseBodyAsString());
-            throw new RuntimeException("Printify order creation failed", e);
+            // Re-throw original type so @Retryable's noRetryFor can distinguish 4xx from 5xx
+            throw e;
         }
+    }
+
+    /** Called by Spring Retry when all attempts for createOrder are exhausted. */
+    @Recover
+    public String recoverCreateOrder(WebClientException ex, OrderDetails details) {
+        log.error("CRITICAL: Printify order creation exhausted all retries for PaymentIntent {}. " +
+                  "Manual fulfillment may be required. Last error: {}",
+                  details.getStripePaymentIntentId(), ex.getMessage(), ex);
+        throw new RuntimeException("Printify order creation failed after all retries", ex);
     }
 
     // -------------------------------------------------------------------------
