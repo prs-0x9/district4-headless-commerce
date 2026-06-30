@@ -2,6 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { type Product, formatPrice } from "@/lib/api";
 
+// Cycling aspect ratios create visual rhythm in the masonry columns
+const ASPECT_CLASSES = ["aspect-[3/4]", "aspect-square", "aspect-[4/5]"];
+
 interface Props {
   products: Product[];
   total: number;
@@ -30,9 +33,16 @@ export default function ProductGrid({ products, total }: Props) {
         <EmptyState />
       ) : (
         <div className="px-8 pb-24 max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[#1c1c1c]">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
+          {/* Brutalist masonry: CSS columns with 1px column gap rendered via
+              bg-[#1c1c1c] bleeding through the mb-px spacers between cards */}
+          <div
+            className="columns-1 sm:columns-2 lg:columns-4 bg-[#1c1c1c]"
+            style={{ columnGap: "1px" }}
+          >
+            {products.map((product, i) => (
+              <div key={product.id} className="break-inside-avoid mb-px">
+                <ProductCard product={product} index={i} />
+              </div>
             ))}
           </div>
         </div>
@@ -41,21 +51,24 @@ export default function ProductGrid({ products, total }: Props) {
   );
 }
 
-function ProductCard({ product }: { product: Product }) {
+function ProductCard({ product, index }: { product: Product; index: number }) {
   const primaryVariant = product.variants?.[0] ?? null;
   const colorLabel = primaryVariant?.color?.toUpperCase() ?? null;
+  const aspectClass = ASPECT_CLASSES[index % ASPECT_CLASSES.length];
 
   return (
     <div className="group relative bg-black p-6 flex flex-col gap-4 cursor-pointer hover:bg-[#0a0a0a] transition-colors duration-300">
-      {/* Image block */}
-      <div className="aspect-[3/4] bg-[#0a0a0a] border border-[#1c1c1c] relative overflow-hidden">
+      {/* Image block — grayscale by default, full color on card hover */}
+      <div
+        className={`${aspectClass} bg-[#0a0a0a] border border-[#1c1c1c] relative overflow-hidden`}
+      >
         {product.imageUrl ? (
           <Image
             src={product.imageUrl}
             alt={product.title}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-            className="object-cover object-center"
+            className="object-cover object-center grayscale group-hover:grayscale-0 transition-all duration-500"
           />
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">

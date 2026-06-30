@@ -109,7 +109,7 @@ public class WebhookController {
         }
 
         if (shippingJson == null || shippingJson.isBlank() || shippingJson.equals("{}")) {
-            log.warn("Missing or empty 'shipping' metadata on PaymentIntent {} — proceeding without address", intentId);
+            log.warn("Missing or empty 'shipping' metadata on PaymentIntent {} — order will have no address", intentId);
             shippingJson = null;
         }
 
@@ -124,11 +124,91 @@ public class WebhookController {
                 ? objectMapper.readValue(shippingJson, ShippingAddress.class)
                 : null;
 
+        // ── Shipping field audit ────────────────────────────────────────────
+        // Log the full address mapping so we can verify Printify field alignment in logs.
+        // Printify required fields: first_name, last_name, email, address1, city, zip, country.
+        logShippingMapping(intentId, shipping, email);
+
+        if (!isShippingValid(shipping, email)) {
+            log.error("Aborting Printify order for PaymentIntent {} — incomplete shipping address (see field audit above)",
+                    intentId);
+            return;
+        }
+
         OrderDetails orderDetails = new OrderDetails(shopId, email, shipping, orderItems, intentId);
 
         log.info("Triggering Printify order for PaymentIntent {} ({} items)", intentId, orderItems.size());
         String printifyOrderId = printifySyncService.createOrder(orderDetails);
-        log.info("Printify order created: {} (PaymentIntent: {})", printifyOrderId, intentId);
+        log.info("Printify order created: orderId={} paymentIntent={}", printifyOrderId, intentId);
+    }
+
+    /**
+     * Logs the exact field mapping from our ShippingAddress DTO to Printify's
+     * address_to JSON structure. Each log line shows the Printify field name on
+     * the left and the source value on the right so CI log searches like
+     * "Printify[zip]" immediately reveal what was sent.
+     */
+    private void logShippingMapping(String intentId, ShippingAddress addr, String email) {
+        log.info("Shipping field audit for PaymentIntent {}:", intentId);
+        if (addr == null) {
+            log.warn("  ShippingAddress is null — all Printify address fields will be empty");
+            return;
+        }
+        // Split name into first/last the same way mapShippingAddress() does,
+        // so we can surface the split result in logs before Printify sees it.
+        String fullName = addr.getName() != null ? addr.getName().trim() : "";
+        int spaceIdx = fullName.indexOf(' ');
+        String firstName = spaceIdx > 0 ? fullName.substring(0, spaceIdx) : fullName;
+        String lastName  = spaceIdx > 0 ? fullName.substring(spaceIdx + 1) : "";
+
+        log.info("  Printify[first_name] ← '{}' (from name='{}')", firstName, fullName);
+        log.info("  Printify[last_name]  ← '{}' (from name='{}')", lastName, fullName);
+        log.info("  Printify[email]      ← '{}'", email);
+        log.info("  Printify[address1]   ← line1='{}'", addr.getLine1());
+        log.info("  Printify[address2]   ← line2='{}'", addr.getLine2());
+        log.info("  Printify[city]       ← city='{}'", addr.getCity());
+        log.info("  Printify[region]     ← state='{}'", addr.getState());
+        log.info("  Printify[zip]        ← postalCode='{}'", addr.getPostalCode());
+        log.info("  Printify[country]    ← country='{}'", addr.getCountry());
+        log.info("  Printify[phone]      ← phone='{}'", addr.getPhone());
+    }
+
+    /** Returns true only when all Printify-required address fields are present. */
+    private boolean isShippingValid(ShippingAddress addr, String email) {
+        if (addr == null) {
+            log.error("  VALIDATION FAIL: ShippingAddress is null");
+            return false;
+        }
+        boolean valid = true;
+        if (isBlank(addr.getName())) {
+            log.error("  VALIDATION FAIL: name is blank — Printify requires first_name / last_name");
+            valid = false;
+        }
+        if (isBlank(email)) {
+            log.error("  VALIDATION FAIL: email is blank — required by Printify");
+            valid = false;
+        }
+        if (isBlank(addr.getLine1())) {
+            log.error("  VALIDATION FAIL: line1 (address1) is blank — required by Printify");
+            valid = false;
+        }
+        if (isBlank(addr.getCity())) {
+            log.error("  VALIDATION FAIL: city is blank — required by Printify");
+            valid = false;
+        }
+        if (isBlank(addr.getPostalCode())) {
+            log.error("  VALIDATION FAIL: postalCode (zip) is blank — required by Printify");
+            valid = false;
+        }
+        if (isBlank(addr.getCountry())) {
+            log.error("  VALIDATION FAIL: country is blank — required by Printify");
+            valid = false;
+        }
+        return valid;
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
     }
 
     private void handlePaymentFailed(Event event) throws Exception {
