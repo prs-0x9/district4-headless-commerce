@@ -4,6 +4,7 @@ import com.district4.commerce.dto.checkout.CheckoutRequest;
 import com.district4.commerce.dto.checkout.CheckoutResponse;
 import com.district4.commerce.model.Product;
 import com.district4.commerce.repository.ProductRepository;
+import com.district4.commerce.service.InventoryCheckService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stripe.Stripe;
@@ -28,6 +29,7 @@ public class CheckoutController {
 
     private final ProductRepository productRepository;
     private final ObjectMapper objectMapper;
+    private final InventoryCheckService inventoryCheckService;
 
     @Value("${stripe.api.key:}")
     private String stripeApiKey;
@@ -35,9 +37,11 @@ public class CheckoutController {
     @Value("${printify.shop.id:}")
     private String configuredShopId;
 
-    public CheckoutController(ProductRepository productRepository, ObjectMapper objectMapper) {
+    public CheckoutController(ProductRepository productRepository, ObjectMapper objectMapper,
+                               InventoryCheckService inventoryCheckService) {
         this.productRepository = productRepository;
         this.objectMapper = objectMapper;
+        this.inventoryCheckService = inventoryCheckService;
     }
 
     @PostMapping
@@ -55,6 +59,17 @@ public class CheckoutController {
                 return ResponseEntity.badRequest().body(
                         Map.of("error", "Product not found: " + item.getProductId()));
             }
+
+            // Live inventory gate — checks Printify's stock API before charging
+            if (!inventoryCheckService.isVariantAvailable(item.getProductId(), item.getVariantId())) {
+                log.warn("Checkout blocked: variant {} of product {} is out of stock",
+                        item.getVariantId(), item.getProductId());
+                return ResponseEntity.unprocessableEntity()
+                        .body(Map.of("error", "ITEM_OUT_OF_STOCK",
+                                     "variantId", item.getVariantId(),
+                                     "productId", item.getProductId()));
+            }
+
             totalCents += (long) product.getPrice() * item.getQuantity();
         }
 

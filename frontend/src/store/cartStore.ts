@@ -10,6 +10,7 @@ export interface CartItem {
   imageUrl: string | null;
   size: string | null;
   color: string | null;
+  available: boolean; // snapshot at add-to-cart time; checkout API is the authoritative guard
 }
 
 interface CartState {

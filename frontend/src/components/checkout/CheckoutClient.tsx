@@ -33,6 +33,7 @@ export default function CheckoutClient() {
     loading: true,
     error: null,
   });
+  const [stockError, setStockError] = useState<string | null>(null);
 
   const total = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
 
@@ -56,6 +57,14 @@ export default function CheckoutClient() {
       }),
     })
       .then((res) => {
+        // 422 = out-of-stock intercepted by the backend inventory check
+        if (res.status === 422) {
+          return res.json().then((d) => {
+            setStockError(d.error ?? "ITEM_OUT_OF_STOCK");
+            setIntent({ clientSecret: null, loading: false, error: null });
+            return Promise.reject("out_of_stock");
+          });
+        }
         if (!res.ok)
           return res.json().then((d) => Promise.reject(d.error ?? res.statusText));
         return res.json();
@@ -64,6 +73,7 @@ export default function CheckoutClient() {
         setIntent({ clientSecret: data.clientSecret, loading: false, error: null });
       })
       .catch((err) => {
+        if (err === "out_of_stock") return; // already handled via setStockError
         setIntent({ clientSecret: null, loading: false, error: String(err) });
       });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -118,6 +128,25 @@ export default function CheckoutClient() {
   };
 
   return (
+    <>
+      {/* ── Stock error banner ─────────────────────────────────────────────
+          Appears fixed at the top when the backend 422s with ITEM_OUT_OF_STOCK.
+          Sits above the nav (z-[80]) so it can't be missed.              */}
+      {stockError && (
+        <div className="fixed top-0 left-0 right-0 z-[80] bg-white text-black flex items-center justify-between px-8 py-4 border-b border-[#d4d4d4]">
+          <p className="text-[11px] tracking-[0.3em] uppercase">
+            STOCK ERROR: CHOSEN GARMENT IS CURRENTLY UNAVAILABLE
+          </p>
+          <button
+            onClick={() => setStockError(null)}
+            aria-label="Dismiss"
+            className="text-[11px] tracking-[0.2em] ml-8 shrink-0 hover:opacity-60 transition-opacity"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
     <section className="min-h-[calc(100vh-80px)] pt-32 pb-24 px-8">
       <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-16 items-start">
 
@@ -239,5 +268,6 @@ export default function CheckoutClient() {
         </div>
       </div>
     </section>
+    </>
   );
 }

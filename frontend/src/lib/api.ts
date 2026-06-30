@@ -4,6 +4,8 @@ export interface Variant {
   size: string | null;
   color: string | null;
   sku: string | null;
+  /** false = out of stock at print provider; absent/true = purchasable */
+  available: boolean;
 }
 
 export interface Product {

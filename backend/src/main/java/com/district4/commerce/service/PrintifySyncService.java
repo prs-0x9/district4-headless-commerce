@@ -250,6 +250,7 @@ public class PrintifySyncService {
                         color,
                         vDto.getSku()
                 );
+                variant.setAvailable(vDto.isAvailable());
                 variants.add(variant);
             }
         }

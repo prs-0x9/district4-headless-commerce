@@ -57,8 +57,12 @@ function ProductCard({ product, index }: { product: Product; index: number }) {
   const colorLabel = primaryVariant?.color?.toUpperCase() ?? null;
   const aspectClass = ASPECT_CLASSES[index % ASPECT_CLASSES.length];
 
+  // available: treat missing/undefined as available for backward compat with cached data
+  const isAvailable = primaryVariant?.available !== false;
+  const soldOut = primaryVariant != null && !isAvailable;
+
   function handleAdd() {
-    if (!primaryVariant) return;
+    if (!primaryVariant || !isAvailable) return;
     addItem({
       productId: product.id,
       variantId: primaryVariant.id,
@@ -67,6 +71,7 @@ function ProductCard({ product, index }: { product: Product; index: number }) {
       imageUrl: product.imageUrl,
       size: primaryVariant.size,
       color: primaryVariant.color,
+      available: isAvailable,
     });
   }
 
@@ -117,13 +122,20 @@ function ProductCard({ product, index }: { product: Product; index: number }) {
         <span className="text-[13px] tracking-[0.1em] text-white">
           {product.price > 0 ? formatPrice(product.price) : "—"}
         </span>
-        <button
-          onClick={handleAdd}
-          disabled={!primaryVariant}
-          className="text-[9px] tracking-[0.2em] text-[#6e6e6e] border border-[#2e2e2e] px-3 py-1.5 hover:border-white hover:text-white transition-colors duration-200 opacity-0 group-hover:opacity-100 disabled:cursor-not-allowed"
-        >
-          ADD
-        </button>
+        {soldOut ? (
+          // Always visible — user needs to know this size is unavailable
+          <span className="text-[9px] tracking-[0.2em] text-[#2e2e2e] border border-[#1c1c1c] px-3 py-1.5 opacity-50 cursor-not-allowed select-none">
+            [ SOLD OUT ]
+          </span>
+        ) : (
+          <button
+            onClick={handleAdd}
+            disabled={!primaryVariant}
+            className="text-[9px] tracking-[0.2em] text-[#6e6e6e] border border-[#2e2e2e] px-3 py-1.5 hover:border-white hover:text-white transition-colors duration-200 opacity-0 group-hover:opacity-100 disabled:cursor-not-allowed"
+          >
+            ADD
+          </button>
+        )}
       </div>
     </div>
   );

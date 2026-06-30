@@ -20,6 +20,16 @@ public class Variant {
     private String color;
     private String sku;
 
+    /**
+     * Whether this variant is currently in stock at the Printify print provider.
+     * Defaults to {@code true} so that existing DB rows remain purchasable until
+     * the next inventory sync updates them.
+     * Uses {@code columnDefinition} so Hibernate's ddl-auto=update emits
+     * {@code DEFAULT TRUE} when adding the column to an existing table.
+     */
+    @Column(columnDefinition = "boolean default true")
+    private boolean available = true;
+
     protected Variant() {}
 
     public Variant(String id, Product product, String size, String color, String sku) {
@@ -28,6 +38,7 @@ public class Variant {
         this.size = size;
         this.color = color;
         this.sku = sku;
+        this.available = true;
     }
 
     public String getId() { return id; }
@@ -35,11 +46,13 @@ public class Variant {
     public String getSize() { return size; }
     public String getColor() { return color; }
     public String getSku() { return sku; }
+    public boolean isAvailable() { return available; }
 
     public void setProduct(Product product) { this.product = product; }
     public void setSize(String size) { this.size = size; }
     public void setColor(String color) { this.color = color; }
     public void setSku(String sku) { this.sku = sku; }
+    public void setAvailable(boolean available) { this.available = available; }
 
     @JsonProperty("productId")
     public String getProductId() {
