@@ -1,0 +1,175 @@
+#!/bin/sh
+# ----------------------------------------------------------------------------
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#    https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+# ----------------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------
+# Apache Maven Wrapper startup batch script, version 3.2.0
+#
+# Optional ENV vars
+# -----------------
+#   JAVA_HOME - location of a JDK home dir, required when type is not installed
+#   MVNW_REPOURL - repo url base for downloading maven distribution
+#   MVNW_USERNAME/MVNW_PASSWORD - user and password for downloading maven
+#   MVNW_VERBOSE - true: enable verbose log; others: silence the output
+# ----------------------------------------------------------------------------
+
+set -euf
+[ "${MVNW_VERBOSE-}" != true ] || set -x
+
+# OS specific support.
+native_path() { printf '%s\n' "$1"; }
+case "$(uname)" in
+CYGWIN* | MINGW*)
+  [ -z "${JAVA_HOME-}" ] || JAVA_HOME="$(cygpath --unix "$JAVA_HOME")"
+  native_path() { cygpath --path --windows "$1"; }
+  ;;
+esac
+
+# set JAVACMD and JAVACMD_FOR_DOWNLOAD
+set_java_home() {
+  # For Cygwin and MinGW, ensure paths are in Unix format before anything is touched
+  if [ -n "${JAVA_HOME-}" ]; then
+    if [ -x "$JAVA_HOME/jre/sh/java" ]; then
+      # IBM's JDK on AIX uses strange locations for the executables
+      JAVACMD="$JAVA_HOME/jre/sh/java"
+    else
+      JAVACMD="$JAVA_HOME/bin/java"
+    fi
+    if [ ! -x "$JAVACMD" ]; then
+      die "ERROR: JAVA_HOME is set to an invalid directory: $JAVA_HOME
+
+Please set the JAVA_HOME variable in your environment to match the
+location of your Java installation."
+    fi
+  else
+    JAVACMD="$(
+      'set' +e
+      'unset' JAVA_TOOL_OPTIONS
+      'exec' java -version >/dev/null 2>&1
+      printf '%d\n' "$?"
+    )"
+    if [ "$JAVACMD" = 1 ]; then
+      die "ERROR: The java/javaw command does not exist in PATH nor is JAVA_HOME set, so mvnw cannot run.
+Please install Java or set JAVA_HOME to point to a JDK installation."
+    fi
+    JAVACMD='java'
+  fi
+}
+
+# Start of script
+
+die() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+# OS specific support; must be 'true' or 'false'.
+cygwin=false
+darwin=false
+mingw=false
+case "$(uname)" in
+CYGWIN*)
+  cygwin=true
+  ;;
+Darwin*)
+  darwin=true
+  ;;
+MINGW*)
+  mingw=true
+  ;;
+esac
+
+# Set the script's directory
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+# Maven Wrapper Properties file
+MAVEN_PROJECTBASEDIR="${MAVEN_BASEDIR:-$SCRIPT_DIR}"
+MAVEN_WRAPPER_PROPERTIES_FILE="$MAVEN_PROJECTBASEDIR/.mvn/wrapper/maven-wrapper.properties"
+
+if [ -f "$MAVEN_WRAPPER_PROPERTIES_FILE" ]; then
+  # Read distribution URL
+  MAVEN_WRAPPER_JAR="$MAVEN_PROJECTBASEDIR/.mvn/wrapper/maven-wrapper.jar"
+  if [ -r "$MAVEN_WRAPPER_PROPERTIES_FILE" ]; then
+    distributionUrl=$(grep '^distributionUrl=' "$MAVEN_WRAPPER_PROPERTIES_FILE" | tail -1 | sed 's/^distributionUrl=//')
+    wrapperUrl=$(grep '^wrapperUrl=' "$MAVEN_WRAPPER_PROPERTIES_FILE" | tail -1 | sed 's/^wrapperUrl=//')
+  fi
+fi
+
+set_java_home
+
+if [ -z "${MVNW_REPOURL-}" ]; then
+  MVNW_REPOURL="https://repo.maven.apache.org/maven2"
+fi
+
+# Determine user home
+if [ "${MAVEN_USER_HOME:-}" != "" ]; then
+  USER_HOME="${MAVEN_USER_HOME}"
+elif [ "${user.home:-}" != "" ]; then
+  USER_HOME="${user.home}"
+else
+  USER_HOME="$HOME"
+fi
+
+MAVEN_WRAPPER_JAR="$MAVEN_PROJECTBASEDIR/.mvn/wrapper/maven-wrapper.jar"
+
+# Download the wrapper jar if not present
+if [ ! -f "$MAVEN_WRAPPER_JAR" ]; then
+  wrapperUrl="${wrapperUrl:-https://repo.maven.apache.org/maven2/org/apache/maven/wrapper/maven-wrapper/3.2.0/maven-wrapper-3.2.0.jar}"
+  if command -v wget > /dev/null; then
+    wget -q -O "$MAVEN_WRAPPER_JAR" "$wrapperUrl" || rm -f "$MAVEN_WRAPPER_JAR"
+  elif command -v curl > /dev/null; then
+    curl -sL -o "$MAVEN_WRAPPER_JAR" "$wrapperUrl" || rm -f "$MAVEN_WRAPPER_JAR"
+  fi
+fi
+
+if [ -f "$MAVEN_WRAPPER_JAR" ]; then
+  exec "$JAVACMD" \
+    ${MAVEN_OPTS:--Xmx2g} \
+    ${MAVEN_DEBUG_OPTS:-} \
+    "-Dmaven.multiModuleProjectDirectory=$MAVEN_PROJECTBASEDIR" \
+    -classpath "$MAVEN_WRAPPER_JAR" \
+    org.apache.maven.wrapper.MavenWrapperMain \
+    "$@"
+else
+  # Fall back to direct download of Maven
+  distributionUrl="${distributionUrl:-https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.6/apache-maven-3.9.6-bin.zip}"
+  DISTRIBUTION_NAME=$(basename "$distributionUrl")
+  MAVEN_DIST_DIR="$USER_HOME/.m2/wrapper/dists/${DISTRIBUTION_NAME%.zip}"
+
+  if [ ! -d "$MAVEN_DIST_DIR" ] || [ -z "$(ls -A "$MAVEN_DIST_DIR" 2>/dev/null)" ]; then
+    mkdir -p "$MAVEN_DIST_DIR"
+    DIST_ZIP="$MAVEN_DIST_DIR/$DISTRIBUTION_NAME"
+    if command -v wget > /dev/null; then
+      wget -q -O "$DIST_ZIP" "$distributionUrl"
+    elif command -v curl > /dev/null; then
+      curl -sL -o "$DIST_ZIP" "$distributionUrl"
+    else
+      die "ERROR: no supported download command (wget or curl) available."
+    fi
+    unzip -q "$DIST_ZIP" -d "$MAVEN_DIST_DIR"
+    rm -f "$DIST_ZIP"
+  fi
+
+  MVN_CMD="$(find "$MAVEN_DIST_DIR" -name "mvn" -type f | head -1)"
+  if [ -z "$MVN_CMD" ]; then
+    die "ERROR: Could not find mvn executable in $MAVEN_DIST_DIR"
+  fi
+
+  exec "$MVN_CMD" "$@"
+fi
