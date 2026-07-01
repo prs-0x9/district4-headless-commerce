@@ -8,5 +8,5 @@ import java.util.List;
 
 @Repository
 public interface VariantRepository extends JpaRepository<Variant, String> {
-    List<Variant> findByProductId(String productId);
+    List<Variant> findByProduct_Id(String productId);
 }
