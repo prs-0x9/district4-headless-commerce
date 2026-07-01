@@ -13,7 +13,7 @@ public class Product {
     @Id
     private String id;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 512)
     private String title;
 
     @Column(columnDefinition = "TEXT")
@@ -23,6 +23,7 @@ public class Product {
     @Column(nullable = false)
     private Integer price;
 
+    @Column(length = 2048)
     private String imageUrl;
 
     @OneToMany(

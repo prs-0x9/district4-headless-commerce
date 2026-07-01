@@ -1,10 +1,19 @@
 # Backend
 backend/target/
 
+# Credentials — never commit; copy application.properties.example and fill in real values
+backend/src/main/resources/application.properties
+
+# Maven Wrapper JAR — downloaded automatically by mvnw on first run
+backend/.mvn/wrapper/maven-wrapper.jar
+
 # Frontend (handled by frontend/.gitignore)
 frontend/node_modules/
 frontend/.next/
 frontend/.env*
+
+# Stripe CLI binary
+stripe.exe
 
 # OS
 .DS_Store

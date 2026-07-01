@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useCartStore } from "@/store/cartStore";
 import CartDrawer from "./cart/CartDrawer";
 
@@ -8,6 +9,12 @@ export default function Nav() {
   const itemCount = useCartStore((state) =>
     state.items.reduce((sum, i) => sum + i.quantity, 0)
   );
+
+  // Suppress cart count on the server and on the first client paint so the
+  // hydrated HTML matches server HTML exactly. After mount, Zustand has
+  // rehydrated from localStorage and the real count is safe to display.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   return (
     <>
@@ -35,7 +42,7 @@ export default function Nav() {
           onClick={openCart}
           className="text-[11px] tracking-[0.2em] border border-white px-5 py-2 hover:bg-white hover:text-black transition-colors duration-200"
         >
-          CART ({itemCount})
+          CART{mounted && itemCount > 0 ? ` (${itemCount})` : ""}
         </button>
       </nav>
 

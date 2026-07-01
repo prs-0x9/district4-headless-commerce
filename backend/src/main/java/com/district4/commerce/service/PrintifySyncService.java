@@ -100,10 +100,42 @@ public class PrintifySyncService {
         return totalSynced;
     }
 
-    /** Convenience overload that uses the configured shop ID from application.properties. */
+    /** Convenience overload that uses the configured shop ID from application.properties.
+     *  If the configured value is blank or the placeholder {@code "1"}, the real shop ID
+     *  is discovered automatically via {@code GET /v1/shops.json}. */
     @Transactional
     public int syncProducts() {
-        return syncProducts(configuredShopId);
+        return syncProducts(resolveShopId());
+    }
+
+    /**
+     * Returns the first shop ID available on this Printify account.
+     * Used when {@code printify.shop.id} is blank or set to the placeholder {@code "1"}.
+     */
+    private String resolveShopId() {
+        if (configuredShopId != null && !configuredShopId.isBlank() && !configuredShopId.equals("1")) {
+            return configuredShopId;
+        }
+        log.info("printify.shop.id='{}' looks like a placeholder — auto-discovering via GET /v1/shops.json",
+                configuredShopId);
+        try {
+            com.fasterxml.jackson.databind.JsonNode[] shops = webClient.get()
+                    .uri("/v1/shops.json")
+                    .retrieve()
+                    .bodyToMono(com.fasterxml.jackson.databind.JsonNode[].class)
+                    .block();
+            if (shops != null && shops.length > 0) {
+                String discovered = shops[0].path("id").asText();
+                log.info("Auto-discovered Printify shop ID: {} ('{}')",
+                        discovered, shops[0].path("title").asText());
+                return discovered;
+            }
+            log.error("GET /v1/shops.json returned an empty list — " +
+                      "check that your Printify API key has 'shops.read' scope");
+        } catch (Exception e) {
+            log.error("Could not auto-discover Printify shop ID: {}", e.getMessage());
+        }
+        return configuredShopId;
     }
 
     /**

@@ -18,6 +18,8 @@ public class Variant {
 
     private String size;
     private String color;
+
+    @Column(length = 512)
     private String sku;
 
     /**

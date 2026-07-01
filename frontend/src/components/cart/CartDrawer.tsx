@@ -6,7 +6,7 @@ import { useCartStore, type CartItem } from "@/store/cartStore";
 import { formatPrice } from "@/lib/api";
 
 export default function CartDrawer() {
-  const { items, isOpen, closeCart, removeItem, updateQuantity } =
+  const { items, isOpen, closeCart, removeItem, updateQuantity, setQuantity } =
     useCartStore();
 
   const total = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
@@ -68,6 +68,9 @@ export default function CartDrawer() {
                   onIncrement={() =>
                     updateQuantity(item.productId, item.variantId, 1)
                   }
+                  onSetQuantity={(n) =>
+                    setQuantity(item.productId, item.variantId, n)
+                  }
                 />
               ))}
             </div>
@@ -109,11 +112,13 @@ function CartRow({
   onRemove,
   onDecrement,
   onIncrement,
+  onSetQuantity,
 }: {
   item: CartItem;
   onRemove: () => void;
   onDecrement: () => void;
   onIncrement: () => void;
+  onSetQuantity: (n: number) => void;
 }) {
   return (
     <div className="flex gap-4 px-8 py-5">
@@ -158,7 +163,7 @@ function CartRow({
         )}
 
         <div className="flex items-center justify-between mt-auto">
-          {/* Qty controls */}
+          {/* Qty controls — buttons for ±1, editable input for direct entry */}
           <div className="flex items-center border border-[#1c1c1c]">
             <button
               onClick={onDecrement}
@@ -167,9 +172,18 @@ function CartRow({
             >
               −
             </button>
-            <span className="w-7 text-center text-[10px] tracking-[0.1em] text-white">
-              {item.quantity}
-            </span>
+            <input
+              type="number"
+              min={1}
+              max={99}
+              value={item.quantity}
+              onChange={(e) => {
+                const n = parseInt(e.target.value, 10);
+                if (!isNaN(n)) onSetQuantity(n);
+              }}
+              aria-label="Quantity"
+              className="w-9 text-center text-[10px] tracking-[0.1em] text-white bg-transparent border-none outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            />
             <button
               onClick={onIncrement}
               aria-label="Increase quantity"
