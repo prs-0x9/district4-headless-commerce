@@ -53,7 +53,11 @@ public class InventoryCheckService {
         try {
             variantIdLong = Long.parseLong(variantId);
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("variantId must be a numeric Printify ID, got: " + variantId, e);
+            // Non-numeric IDs belong to local concept/seeded products — Printify has no record of
+            // them, so fail-open to allow checkout to proceed.
+            log.info("InventoryCheckService: variantId '{}' is non-numeric (local concept product) — fail-open",
+                    variantId);
+            return true;
         }
 
         try {

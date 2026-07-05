@@ -1,0 +1,137 @@
+"use client"
+
+import { useState } from "react"
+import { Menu, Search, ShoppingBag, User, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { ThemeToggle } from "@/components/theme-toggle"
+import { useCart } from "@/lib/cartStore"
+import { useAuth } from "@/lib/authStore"
+
+const NAV_LINKS = [
+  { label: "Cases", href: "/cases" },
+  { label: "Textiles", href: "/textiles" },
+]
+
+export function Navbar() {
+  const [open, setOpen] = useState(false)
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const { totalItems, openCart, clearCart } = useCart()
+  const { session, hydrated, logout } = useAuth()
+
+  return (
+    <header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-md">
+      {/* 3-column grid keeps logo geometrically centered at all viewport widths */}
+      <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-4 py-4">
+        {/* Left cell: hamburger (mobile) + Cases right-aligned close to logo (desktop) */}
+        <div className="flex items-center justify-start gap-2 md:justify-end md:pr-8">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="rounded-full md:hidden"
+            aria-label="Open menu"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? <X className="size-5" /> : <Menu className="size-5" />}
+          </Button>
+          <nav className="hidden md:flex">
+            <a href="/cases" className="text-sm font-medium text-foreground/80 transition-colors hover:text-foreground">
+              Cases
+            </a>
+          </nav>
+        </div>
+
+        {/* Center cell: logo */}
+        <a href="/" className="text-center">
+          <span className="font-serif text-2xl leading-none tracking-tight text-foreground md:text-3xl">
+            District4
+          </span>
+        </a>
+
+        {/* Right cell: Textiles left-aligned close to logo, icons at far right */}
+        <div className="flex items-center pl-8">
+          <nav className="hidden md:flex">
+            <a href="/textiles" className="text-sm font-medium text-foreground/80 transition-colors hover:text-foreground">
+              Textiles
+            </a>
+          </nav>
+          <div className="ml-auto flex items-center gap-1">
+            <Button variant="ghost" size="icon" className="rounded-full" aria-label="Search">
+              <Search className="size-5" />
+            </Button>
+            <ThemeToggle />
+            {hydrated && session ? (
+              <div className="relative">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="rounded-full"
+                  aria-label={`Account — ${session.firstName}`}
+                  onClick={() => setUserMenuOpen((v) => !v)}
+                >
+                  <User className="size-5" />
+                </Button>
+                {userMenuOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-2 min-w-[180px] border border-border bg-background shadow-sm">
+                    <div className="border-b border-border px-4 py-3">
+                      <p className="text-xs font-medium text-foreground">{session.firstName} {session.lastName}</p>
+                      <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{session.email}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { logout(); clearCart(); setUserMenuOpen(false) }}
+                      className="w-full px-4 py-3 text-left text-xs font-medium tracking-widest uppercase text-muted-foreground transition-colors hover:bg-secondary/40 hover:text-foreground"
+                    >
+                      Sign out
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <a
+                href="/login"
+                aria-label="Sign in"
+                className="inline-flex size-8 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <User className="size-5" />
+              </a>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative rounded-full"
+              aria-label="Cart"
+              onClick={openCart}
+            >
+              <ShoppingBag className="size-5" />
+              {totalItems > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-foreground text-[10px] font-medium leading-none text-background">
+                  {totalItems > 9 ? "9+" : totalItems}
+                </span>
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile nav panel */}
+      {open && (
+        <nav className="border-t border-border bg-background md:hidden">
+          <ul className="mx-auto max-w-7xl px-4 py-2">
+            {NAV_LINKS.map((link) => (
+              <li key={link.label}>
+                <a
+                  href={link.href}
+                  className="block py-3 text-center text-sm font-medium text-foreground/80 transition-colors hover:text-foreground"
+                  onClick={() => setOpen(false)}
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+    </header>
+  )
+}

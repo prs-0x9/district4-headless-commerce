@@ -2,6 +2,7 @@ package com.district4.commerce.controller;
 
 import com.district4.commerce.dto.checkout.CheckoutRequest;
 import com.district4.commerce.dto.checkout.CheckoutResponse;
+import com.district4.commerce.dto.checkout.CheckoutSessionResponse;
 import com.district4.commerce.model.Product;
 import com.district4.commerce.repository.ProductRepository;
 import com.district4.commerce.service.InventoryCheckService;
@@ -10,14 +11,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
+import com.stripe.model.checkout.Session;
 import com.stripe.param.PaymentIntentCreateParams;
+import com.stripe.param.checkout.SessionCreateParams;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -36,6 +41,9 @@ public class CheckoutController {
 
     @Value("${printify.shop.id:}")
     private String configuredShopId;
+
+    @Value("${app.frontend.url:http://localhost:3000}")
+    private String frontendUrl;
 
     public CheckoutController(ProductRepository productRepository, ObjectMapper objectMapper,
                                InventoryCheckService inventoryCheckService) {
@@ -117,6 +125,101 @@ public class CheckoutController {
             return ResponseEntity.internalServerError().body(Map.of("error", "Serialization error"));
         } catch (StripeException e) {
             log.error("Stripe error creating PaymentIntent: {} ({})", e.getMessage(), e.getCode());
+            return ResponseEntity.internalServerError().body(Map.of("error", "Payment provider error"));
+        }
+    }
+
+    /**
+     * Creates a Stripe-hosted Checkout Session and returns its redirect URL.
+     * The frontend can send the user directly to that URL; no card details touch our servers.
+     */
+    @PostMapping("/session")
+    public ResponseEntity<?> createCheckoutSession(@RequestBody CheckoutRequest request) {
+        if (request.getItems() == null || request.getItems().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "No items in request"));
+        }
+
+        List<SessionCreateParams.LineItem> lineItems = new ArrayList<>();
+
+        for (var item : request.getItems()) {
+            Product product = productRepository.findById(item.getProductId()).orElse(null);
+            if (product == null) {
+                log.warn("Product not found during session checkout: {}", item.getProductId());
+                return ResponseEntity.badRequest().body(
+                        Map.of("error", "Product not found: " + item.getProductId()));
+            }
+
+            if (!inventoryCheckService.isVariantAvailable(item.getProductId(), item.getVariantId())) {
+                log.warn("Session checkout blocked: variant {} of product {} is out of stock",
+                        item.getVariantId(), item.getProductId());
+                return ResponseEntity.unprocessableEntity()
+                        .body(Map.of("error", "ITEM_OUT_OF_STOCK",
+                                     "variantId", item.getVariantId(),
+                                     "productId", item.getProductId()));
+            }
+
+            SessionCreateParams.LineItem.PriceData.ProductData.Builder productDataBuilder =
+                    SessionCreateParams.LineItem.PriceData.ProductData.builder()
+                            .setName(product.getTitle());
+            if (product.getImageUrl() != null && !product.getImageUrl().isBlank()) {
+                productDataBuilder.addImage(product.getImageUrl());
+            }
+
+            lineItems.add(
+                    SessionCreateParams.LineItem.builder()
+                            .setPriceData(
+                                    SessionCreateParams.LineItem.PriceData.builder()
+                                            .setCurrency("usd")
+                                            .setUnitAmount((long) product.getPrice())
+                                            .setProductData(productDataBuilder.build())
+                                            .build()
+                            )
+                            .setQuantity((long) item.getQuantity())
+                            .build()
+            );
+        }
+
+        try {
+            Stripe.apiKey = stripeApiKey;
+
+            Map<String, String> metadata = new HashMap<>();
+            try {
+                String shopId = (request.getShopId() != null && !request.getShopId().isBlank())
+                        ? request.getShopId() : configuredShopId;
+                metadata.put("items", truncate(objectMapper.writeValueAsString(request.getItems()), 499));
+                metadata.put("shopId", shopId != null ? shopId : "");
+                metadata.put("email", request.getEmail() != null ? request.getEmail() : "");
+            } catch (JsonProcessingException e) {
+                log.warn("Could not serialize session metadata: {}", e.getMessage());
+            }
+
+            SessionCreateParams params = SessionCreateParams.builder()
+                    .setMode(SessionCreateParams.Mode.PAYMENT)
+                    .setSuccessUrl(frontendUrl + "/checkout/confirmed?session_id={CHECKOUT_SESSION_ID}")
+                    .setCancelUrl(frontendUrl + "/")
+                    .addAllLineItem(lineItems)
+                    .putAllMetadata(metadata)
+                    .setShippingAddressCollection(
+                            SessionCreateParams.ShippingAddressCollection.builder()
+                                    .addAllowedCountry(SessionCreateParams.ShippingAddressCollection.AllowedCountry.US)
+                                    .addAllowedCountry(SessionCreateParams.ShippingAddressCollection.AllowedCountry.GB)
+                                    .addAllowedCountry(SessionCreateParams.ShippingAddressCollection.AllowedCountry.CA)
+                                    .addAllowedCountry(SessionCreateParams.ShippingAddressCollection.AllowedCountry.AU)
+                                    .addAllowedCountry(SessionCreateParams.ShippingAddressCollection.AllowedCountry.DE)
+                                    .addAllowedCountry(SessionCreateParams.ShippingAddressCollection.AllowedCountry.FR)
+                                    .addAllowedCountry(SessionCreateParams.ShippingAddressCollection.AllowedCountry.JP)
+                                    .addAllowedCountry(SessionCreateParams.ShippingAddressCollection.AllowedCountry.SG)
+                                    .build()
+                    )
+                    .build();
+
+            Session session = Session.create(params);
+            log.info("Created Checkout Session {} for {} line item(s)", session.getId(), lineItems.size());
+
+            return ResponseEntity.ok(new CheckoutSessionResponse(session.getUrl()));
+
+        } catch (StripeException e) {
+            log.error("Stripe error creating Checkout Session: {} ({})", e.getMessage(), e.getCode());
             return ResponseEntity.internalServerError().body(Map.of("error", "Payment provider error"));
         }
     }

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="100%" height="100%">
+  <!-- Optional dark background for pop; remove if you want full transparency -->
+  <rect width="32" height="32" rx="6" fill="#0a0a0a"/>
+  
+  <!-- Sleek, sharp serif '4' positioned elegantly inside the canvas -->
+  <text 
+    x="50%" 
+    y="55%" 
+    font-family="Georgia, 'Times New Roman', serif" 
+    font-size="22" 
+    font-weight="bold"
+    fill="#ffffff" 
+    dominant-baseline="middle" 
+    text-anchor="middle">4</text>
+</svg>

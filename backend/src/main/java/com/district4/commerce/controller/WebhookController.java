@@ -3,6 +3,7 @@ package com.district4.commerce.controller;
 import com.district4.commerce.dto.checkout.CheckoutItem;
 import com.district4.commerce.dto.checkout.ShippingAddress;
 import com.district4.commerce.dto.printify.OrderDetails;
+import com.stripe.model.checkout.Session;
 import com.district4.commerce.dto.printify.OrderItem;
 import com.district4.commerce.service.PrintifySyncService;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -76,6 +77,7 @@ public class WebhookController {
             switch (event.getType()) {
                 case "payment_intent.succeeded" -> handlePaymentIntentSucceeded(event);
                 case "payment_intent.payment_failed" -> handlePaymentFailed(event);
+                case "checkout.session.completed" -> handleCheckoutSessionCompleted(event);
                 default -> log.debug("Unhandled Stripe event type: {}", event.getType());
             }
         } catch (Exception e) {
@@ -211,6 +213,62 @@ public class WebhookController {
         return s == null || s.isBlank();
     }
 
+    private void handleCheckoutSessionCompleted(Event event) throws Exception {
+        Session session = deserializeCheckoutSession(event);
+        Map<String, String> metadata = session.getMetadata();
+
+        log.info("checkout.session.completed: sessionId={} amount={} currency={}",
+                session.getId(), session.getAmountTotal(), session.getCurrency());
+
+        String itemsJson = metadata.get("items");
+        String shopId = metadata.getOrDefault("shopId", "");
+        String email = session.getCustomerDetails() != null
+                ? session.getCustomerDetails().getEmail()
+                : metadata.getOrDefault("email", "");
+
+        if (itemsJson == null || itemsJson.isBlank()) {
+            log.error("Missing 'items' metadata on Checkout Session {} — cannot fulfill order", session.getId());
+            return;
+        }
+
+        List<CheckoutItem> checkoutItems = objectMapper.readValue(itemsJson, new TypeReference<>() {});
+        List<OrderItem> orderItems = checkoutItems.stream()
+                .map(i -> new OrderItem(i.getVariantId(), i.getQuantity()))
+                .toList();
+
+        // Extract shipping address from Stripe Checkout Session's collected shipping details
+        ShippingAddress shipping = null;
+        try {
+            var sd = session.getShippingDetails();
+            if (sd != null && sd.getAddress() != null) {
+                var addr = sd.getAddress();
+                shipping = new ShippingAddress();
+                shipping.setName(sd.getName());
+                shipping.setLine1(addr.getLine1());
+                shipping.setLine2(addr.getLine2());
+                shipping.setCity(addr.getCity());
+                shipping.setState(addr.getState());
+                shipping.setPostalCode(addr.getPostalCode());
+                shipping.setCountry(addr.getCountry());
+            }
+        } catch (Exception ex) {
+            log.warn("Could not extract shipping details from Checkout Session {} — order may lack address: {}",
+                    session.getId(), ex.getMessage());
+        }
+
+        logShippingMapping(session.getId(), shipping, email);
+
+        if (!isShippingValid(shipping, email)) {
+            log.error("Aborting Printify order for Checkout Session {} — incomplete shipping address", session.getId());
+            return;
+        }
+
+        OrderDetails orderDetails = new OrderDetails(shopId, email, shipping, orderItems, session.getId());
+        log.info("Triggering Printify order for Checkout Session {} ({} items)", session.getId(), orderItems.size());
+        String printifyOrderId = printifySyncService.createOrder(orderDetails);
+        log.info("Printify order created: orderId={} checkoutSession={}", printifyOrderId, session.getId());
+    }
+
     private void handlePaymentFailed(Event event) throws Exception {
         PaymentIntent intent = deserializePaymentIntent(event);
         log.warn("payment_intent.payment_failed: intentId={} lastError={}",
@@ -223,15 +281,22 @@ public class WebhookController {
     private PaymentIntent deserializePaymentIntent(Event event) {
         EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
         Optional<StripeObject> optional = deserializer.getObject();
-
         if (optional.isEmpty()) {
-            // API version mismatch between the Stripe SDK and the account's API version.
-            // Bump stripe-java version or pin the Stripe account API version in the Dashboard.
             throw new IllegalStateException(
                     "Could not deserialize Stripe event data — possible API version mismatch. " +
                     "Event type: " + event.getType() + ", apiVersion: " + event.getApiVersion());
         }
-
         return (PaymentIntent) optional.get();
+    }
+
+    private Session deserializeCheckoutSession(Event event) {
+        EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
+        Optional<StripeObject> optional = deserializer.getObject();
+        if (optional.isEmpty()) {
+            throw new IllegalStateException(
+                    "Could not deserialize checkout.session event data — possible API version mismatch. " +
+                    "Event type: " + event.getType() + ", apiVersion: " + event.getApiVersion());
+        }
+        return (Session) optional.get();
     }
 }

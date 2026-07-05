@@ -26,6 +26,14 @@ public class Product {
     @Column(length = 2048)
     private String imageUrl;
 
+    /** Grouping label for a trend drop (e.g. "SKYWALKERS", "SS26"). Nullable. */
+    @Column(length = 128)
+    private String collectionTag;
+
+    /** Short editorial concept title for a drop (e.g. "THE SPIRE INCIDENT"). Nullable. */
+    @Column(length = 256)
+    private String trendTheme;
+
     @OneToMany(
         mappedBy = "product",
         cascade = CascadeType.ALL,
@@ -50,11 +58,15 @@ public class Product {
     public String getDescription() { return description; }
     public Integer getPrice() { return price; }
     public String getImageUrl() { return imageUrl; }
+    public String getCollectionTag() { return collectionTag; }
+    public String getTrendTheme() { return trendTheme; }
     public List<Variant> getVariants() { return variants; }
 
     public void setTitle(String title) { this.title = title; }
     public void setDescription(String description) { this.description = description; }
     public void setPrice(Integer price) { this.price = price; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+    public void setCollectionTag(String collectionTag) { this.collectionTag = collectionTag; }
+    public void setTrendTheme(String trendTheme) { this.trendTheme = trendTheme; }
     public void setVariants(List<Variant> variants) { this.variants = variants; }
 }

@@ -287,7 +287,8 @@ public class PrintifySyncService {
             }
         }
 
-        product.setVariants(variants);
+        product.getVariants().clear();
+        product.getVariants().addAll(variants);
         productRepository.save(product);
         log.debug("Upserted product '{}' with {} variants", product.getTitle(), variants.size());
     }

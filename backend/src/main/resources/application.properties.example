@@ -25,3 +25,7 @@ printify.shop.id=1
 # Stripe — get these from dashboard.stripe.com
 stripe.api.key=sk_test_YOUR_STRIPE_SECRET_KEY
 stripe.webhook.secret=whsec_YOUR_WEBHOOK_SECRET
+
+# Frontend origin — used for Stripe Checkout success/cancel redirect URLs
+# Change this in production (e.g. https://district4.com)
+app.frontend.url=http://localhost:3000
