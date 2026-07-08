@@ -4,25 +4,26 @@ const COLUMNS = [
   {
     title: "Shop",
     links: [
-      { label: "New Arrivals", href: "/" },
-      { label: "Cases", href: "/cases" },
-      { label: "Textiles", href: "/textiles" },
+      { label: "New Arrivals", href: "/collection/essentials" },
+      { label: "Back to School", href: "/collection/back-to-school" },
+      { label: "Viral Drops", href: "/collection/viral-drops" },
+      { label: "Essentials", href: "/collection/essentials" },
     ],
   },
   {
     title: "Support",
     links: [
-      { label: "Help Center", href: "#" },
-      { label: "Shipping", href: "#" },
-      { label: "Returns", href: "#" },
-      { label: "Contact", href: "#" },
+      { label: "FAQ", href: "/faq" },
+      { label: "Shipping", href: "/faq" },
+      { label: "Returns", href: "/faq" },
+      { label: "Contact", href: "/contact" },
     ],
   },
   {
     title: "Company",
     links: [
-      { label: "About", href: "#" },
-      { label: "Contact", href: "#" },
+      { label: "About", href: "/about" },
+      { label: "Contact", href: "/contact" },
     ],
   },
 ]
@@ -50,7 +51,7 @@ export function Footer() {
               placeholder="you@email.com"
               className="h-11 flex-1 rounded-none border border-input bg-card px-5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
             />
-            <Button type="submit" className="h-11 rounded-none bg-black px-6 text-white hover:bg-neutral-900 dark:bg-white dark:text-black dark:hover:bg-neutral-100 transition-all">
+            <Button type="submit" className="h-11 rounded-none bg-black px-6 text-white transition-all hover:bg-neutral-900 dark:bg-white dark:text-black dark:hover:bg-neutral-100">
               Subscribe
             </Button>
           </form>
@@ -61,7 +62,7 @@ export function Footer() {
           <div className="col-span-2 sm:col-span-1">
             <span className="font-serif text-2xl tracking-tight text-foreground">District4</span>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Precision-fit device protection and premium heavyweight goods.
+              Seasonal drops, viral moments, and everyday essentials — shipped direct from production.
             </p>
           </div>
           {COLUMNS.map((column) => (

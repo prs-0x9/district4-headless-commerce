@@ -39,8 +39,16 @@ public class OrderItem {
     public Integer getQuantity() { return quantity; }
     public Double getPrice() { return price; }
 
+    // Printify blueprint variant ID — populated when the product variant is linked.
+    // Null for orders placed before Printify integration or for non-Printify products.
+    @Column(name = "printify_variant_id")
+    private Long printifyVariantId;
+
     public void setOrder(Order order) { this.order = order; }
     public void setProductName(String productName) { this.productName = productName; }
     public void setQuantity(Integer quantity) { this.quantity = quantity; }
     public void setPrice(Double price) { this.price = price; }
+    public void setPrintifyVariantId(Long printifyVariantId) { this.printifyVariantId = printifyVariantId; }
+
+    public Long getPrintifyVariantId() { return printifyVariantId; }
 }

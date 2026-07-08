@@ -46,7 +46,7 @@ export function CartDrawer() {
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6">
             <p className="text-sm text-muted-foreground">Your cart is empty.</p>
             <a
-              href="/cases"
+              href="/collection/viral-drops"
               onClick={closeCart}
               className="text-xs font-medium tracking-widest uppercase text-foreground underline underline-offset-4 transition-opacity hover:opacity-60"
             >

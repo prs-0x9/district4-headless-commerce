@@ -23,6 +23,7 @@ type Action =
   | { type: "CLEAR" }
   | { type: "OPEN" }
   | { type: "CLOSE" }
+  | { type: "TOGGLE" }
   | { type: "HYDRATE"; items: CartItem[] }
 
 function reducer(state: State, action: Action): State {
@@ -64,6 +65,8 @@ function reducer(state: State, action: Action): State {
       return { ...state, isOpen: true }
     case "CLOSE":
       return { ...state, isOpen: false }
+    case "TOGGLE":
+      return { ...state, isOpen: !state.isOpen }
     default:
       return state
   }
@@ -78,6 +81,7 @@ interface CartContextValue {
   clearCart: () => void
   openCart: () => void
   closeCart: () => void
+  toggleCart: () => void
   totalItems: number
   subtotal: number
 }
@@ -113,6 +117,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       clearCart: () => dispatch({ type: "CLEAR" }),
       openCart: () => dispatch({ type: "OPEN" }),
       closeCart: () => dispatch({ type: "CLOSE" }),
+      toggleCart: () => dispatch({ type: "TOGGLE" }),
       totalItems,
       subtotal,
     }}>

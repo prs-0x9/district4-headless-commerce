@@ -6,25 +6,47 @@ import { Button } from "@/components/ui/button"
 import { useEffect, useState } from "react"
 import { useCart } from "@/lib/cartStore"
 
-// Interface matching your Spring Boot backend product model structure
 interface Product {
-  id?: number
-  name: string
-  tag: string
-  price: string
-  image: string
+  id: string
+  title: string
+  price: number
+  imageUrl: string | null
+  collectionTag: string | null
 }
 
-// Highly available premium visual placeholders to fall back on if backend images are missing
-const FALLBACK_IMAGES = [
-  "https://images.unsplash.com/photo-1586495777744-4413f21062fa?q=80&w=600", // Phone Case mockup replacement
-  "https://images.unsplash.com/photo-1542496658-e33a6d0d50f6?q=80&w=600", // Premium watch/accessory texture
-  "https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=600", // Lifestyle minimal white speaker
-  "https://images.unsplash.com/photo-1608248597481-496100c8c836?q=80&w=600"  // Deep charcoal textile backdrop
+const FALLBACK: Product[] = [
+  {
+    id: "d4-bts-notebook-001",
+    title: "Minimalist Matte Notebook // Dot Grid",
+    price: 1800,
+    imageUrl: "https://images.unsplash.com/photo-1517842645767-c639042777db?q=80&w=600",
+    collectionTag: "Paper Goods",
+  },
+  {
+    id: "d4-bts-bottle-001",
+    title: "Insulated Water Bottle // 24hr Cold",
+    price: 3200,
+    imageUrl: "https://images.unsplash.com/photo-1602143407151-7111542de6e8?q=80&w=600",
+    collectionTag: "Hydration",
+  },
+  {
+    id: "d4-bts-sleeve-001",
+    title: "Premium Laptop Sleeve // Felt & Vegan Leather",
+    price: 4200,
+    imageUrl: "https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=600",
+    collectionTag: "Carry",
+  },
+  {
+    id: "d4-bts-backpack-001",
+    title: "Sleek Backpack // All-Day Commuter",
+    price: 6800,
+    imageUrl: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?q=80&w=600",
+    collectionTag: "Carry",
+  },
 ]
 
-function parseCents(price: string): number {
-  return Math.round(parseFloat(price.replace(/[^0-9.]/g, "")) * 100)
+function formatPrice(cents: number) {
+  return `$${(cents / 100).toFixed(2)}`
 }
 
 export function BestSellers() {
@@ -33,44 +55,38 @@ export function BestSellers() {
   const { addToCart } = useCart()
 
   useEffect(() => {
-    // Fetches live items directly from your local Spring Boot API port
-    fetch("http://localhost:8080/api/products")
-      .then((res) => {
-        if (!res.ok) throw new Error("Network response was not ok")
-        return res.json()
-      })
+    fetch("http://localhost:8080/api/products/collection?type=BACK_TO_SCHOOL")
+      .then((res) => { if (!res.ok) throw new Error(); return res.json() })
       .then((data) => {
-        // If your database is populated, use it; otherwise, fallback to mock fields matching your inventory targets
-        if (data && data.length > 0) {
-          setProducts(data)
-        } else {
-          setProducts([
-            { name: "Spire Tough Case // Concept 01", tag: "Tough Case", price: "$45", image: FALLBACK_IMAGES[0] },
-            { name: "Spire Premium Tactical Blanket", tag: "Heavyweight", price: "$120", image: FALLBACK_IMAGES[3] },
-            { name: "Studio Desk Mat // Extended Minimalist", tag: "Desk Setup", price: "$38", image: FALLBACK_IMAGES[1] },
-            { name: "Onyx MagSafe Slim Wallet", tag: "MagSafe", price: "$55", image: FALLBACK_IMAGES[2] },
-          ])
-        }
+        const items: Product[] = data.products ?? data
+        setProducts(items.length > 0 ? items : FALLBACK)
         setLoading(false)
       })
-      .catch((err) => {
-        console.error("Failed to connect to Spring Boot backend, rendering placeholder layout items:", err)
-        // Elegant front-end safe mode fallback so the storefront grid remains visually gorgeous
-        setProducts([
-          { name: "Spire Tough Case // Concept 01", tag: "Tough Case", price: "$45", image: FALLBACK_IMAGES[0] },
-          { name: "Spire Premium Tactical Blanket", tag: "Heavyweight", price: "$120", image: FALLBACK_IMAGES[3] },
-          { name: "Studio Desk Mat // Extended Minimalist", tag: "Desk Setup", price: "$38", image: FALLBACK_IMAGES[1] },
-          { name: "Onyx MagSafe Slim Wallet", tag: "MagSafe", price: "$55", image: FALLBACK_IMAGES[2] },
-        ])
+      .catch(() => {
+        setProducts(FALLBACK)
         setLoading(false)
       })
   }, [])
 
   if (loading) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center bg-secondary/60">
-        <span className="text-sm font-medium tracking-widest uppercase text-muted-foreground animate-pulse">Loading collection...</span>
-      </div>
+      <section className="bg-secondary/60 py-20 md:py-28">
+        <div className="mx-auto max-w-7xl px-4">
+          <div className="mx-auto mb-12 max-w-2xl text-center">
+            <div className="mx-auto h-8 w-48 animate-pulse rounded-sm bg-secondary" />
+            <div className="mx-auto mt-4 h-4 w-72 animate-pulse rounded-sm bg-secondary" />
+          </div>
+          <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="flex flex-col">
+                <div className="aspect-square animate-pulse rounded-3xl bg-secondary" />
+                <div className="mt-4 h-4 animate-pulse rounded-sm bg-secondary" />
+                <div className="mt-2 h-3 w-1/2 animate-pulse rounded-sm bg-secondary" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     )
   }
 
@@ -79,55 +95,64 @@ export function BestSellers() {
       <div className="mx-auto max-w-7xl px-4">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-balance font-serif text-4xl tracking-tight text-foreground md:text-5xl">
-            Best sellers
+            Back to School Picks
           </h2>
           <p className="mx-auto mt-4 max-w-md text-pretty leading-relaxed text-muted-foreground">
-            The pieces our community reaches for again and again.
+            The semester starter kit. Limited print run — order before the drop closes.
           </p>
         </div>
 
         <div className="mt-12 grid grid-cols-2 gap-6 lg:grid-cols-4">
-          {products.map((product, idx) => (
-            <article key={product.name + idx} className="group flex flex-col text-center">
+          {products.map((product) => (
+            <article key={product.id} className="group flex flex-col text-center">
               <div className="relative aspect-square overflow-hidden rounded-3xl bg-card">
-                <span className="absolute left-4 top-4 z-10 rounded-full bg-background/90 px-3 py-1 text-xs font-medium text-foreground tracking-wide uppercase">
-                  {product.tag}
+                <span className="absolute left-4 top-4 z-10 rounded-full bg-background/90 px-3 py-1 text-xs font-medium tracking-wide uppercase text-foreground">
+                  {product.collectionTag}
                 </span>
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`Add ${product.name} to cart`}
+                  aria-label={`Add ${product.title} to cart`}
                   onClick={() =>
                     addToCart({
-                      id: String(product.id ?? product.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")),
-                      name: product.name,
-                      price: parseCents(product.price),
-                      image: product.image,
-                      tag: product.tag,
+                      id: product.id,
+                      name: product.title,
+                      price: product.price,
+                      image: product.imageUrl ?? "",
+                      tag: product.collectionTag ?? "Back to School",
                     })
                   }
-                  className="absolute right-3 top-3 z-10 rounded-full bg-background/90 hover:bg-background text-foreground"
+                  className="absolute right-3 top-3 z-10 rounded-full bg-background/90 text-foreground hover:bg-background"
                 >
                   <ShoppingBag className="size-4" />
                 </Button>
-                <Image
-                  src={product.image || "/placeholder.svg"}
-                  alt={product.name}
-                  fill
-                  sizes="(max-width: 1024px) 50vw, 25vw"
-                  className="object-cover transition-transform duration-500 group-hover:scale-105"
-                />
+                {product.imageUrl ? (
+                  <Image
+                    src={product.imageUrl}
+                    alt={product.title}
+                    fill
+                    sizes="(max-width: 1024px) 50vw, 25vw"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="text-xs tracking-widest uppercase text-muted-foreground">No image</span>
+                  </div>
+                )}
               </div>
-              <h3 className="mt-4 font-medium text-foreground tracking-tight">{product.name}</h3>
-              <p className="mt-1 text-sm text-muted-foreground font-mono">{product.price}</p>
+              <h3 className="mt-4 font-medium tracking-tight text-foreground">{product.title}</h3>
+              <p className="mt-1 font-mono text-sm text-muted-foreground">{formatPrice(product.price)}</p>
             </article>
           ))}
         </div>
 
         <div className="mt-12 flex justify-center">
-          <Button size="lg" variant="outline" className="rounded-full px-8 tracking-wide font-medium">
-            Shop all best sellers
-          </Button>
+          <a
+            href="/collection/back-to-school"
+            className="inline-flex items-center border border-border px-8 py-3 text-xs font-medium tracking-widest uppercase text-foreground transition-colors hover:bg-foreground hover:text-background"
+          >
+            View full school collection
+          </a>
         </div>
       </div>
     </section>

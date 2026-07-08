@@ -34,6 +34,14 @@ public class Product {
     @Column(length = 256)
     private String trendTheme;
 
+    /** Seasonal retail grouping: "BACK_TO_SCHOOL", "VIRAL_TRENDS", "CORE_ESSENTIALS". Nullable. */
+    @Column(length = 64)
+    private String collectionType;
+
+    /** Toggled off instantly when a season ends; inactive products are hidden from collection feeds. */
+    @Column(nullable = false)
+    private boolean active = true;
+
     @OneToMany(
         mappedBy = "product",
         cascade = CascadeType.ALL,
@@ -60,6 +68,8 @@ public class Product {
     public String getImageUrl() { return imageUrl; }
     public String getCollectionTag() { return collectionTag; }
     public String getTrendTheme() { return trendTheme; }
+    public String getCollectionType() { return collectionType; }
+    public boolean isActive() { return active; }
     public List<Variant> getVariants() { return variants; }
 
     public void setTitle(String title) { this.title = title; }
@@ -68,5 +78,7 @@ public class Product {
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
     public void setCollectionTag(String collectionTag) { this.collectionTag = collectionTag; }
     public void setTrendTheme(String trendTheme) { this.trendTheme = trendTheme; }
+    public void setCollectionType(String collectionType) { this.collectionType = collectionType; }
+    public void setActive(boolean active) { this.active = active; }
     public void setVariants(List<Variant> variants) { this.variants = variants; }
 }

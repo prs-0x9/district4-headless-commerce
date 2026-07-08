@@ -6,6 +6,7 @@ import { FaviconSyncer } from '@/components/favicon-syncer'
 import { CartProvider } from '@/lib/cartStore'
 import { CartDrawer } from '@/components/cart-drawer'
 import { AuthProvider } from '@/lib/authStore'
+import { UrgencyBanner } from '@/components/urgency-banner'
 import './globals.css'
 
 const geistSans = Geist({
@@ -20,9 +21,9 @@ const instrumentSerif = Instrument_Serif({
 })
 
 export const metadata: Metadata = {
-  title: 'District4 // Premium Device Armour & Heavyweight Textiles',
+  title: 'District4 - Dynamic Seasonal Drops & Trending Curations',
   description:
-    'Precision-engineered impact protection and high-end minimal lifestyle goods.',
+    'Always in season. Always on trend. High-quality print-on-demand essentials and viral culture moments dropped for a limited time.',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -56,6 +57,7 @@ export default function RootLayout({
     >
       <body className="font-sans antialiased" suppressHydrationWarning>
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+          <UrgencyBanner />
           <AuthProvider>
             <CartProvider>
               <FaviconSyncer />

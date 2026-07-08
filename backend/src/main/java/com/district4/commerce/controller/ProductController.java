@@ -40,6 +40,20 @@ public class ProductController {
         ));
     }
 
+    /**
+     * Active products for a seasonal batch.
+     * GET /api/products/collection?type=BACK_TO_SCHOOL (also accepts "back-to-school" style slugs)
+     */
+    @GetMapping("/collection")
+    public ResponseEntity<Map<String, Object>> getCollection(@RequestParam String type) {
+        String collectionType = type.trim().toUpperCase().replace('-', '_');
+        List<Product> products = productRepository.findByCollectionTypeAndActiveTrue(collectionType);
+        return ResponseEntity.ok(Map.of(
+                "products", products,
+                "total", products.size()
+        ));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<Product> getProductById(@PathVariable String id) {
         return productRepository.findById(id)

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Image from "next/image"
+import { notFound, useParams } from "next/navigation"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { useCart } from "@/lib/cartStore"
@@ -12,42 +13,68 @@ interface Product {
   price: number
   imageUrl: string | null
   collectionTag: string | null
+  collectionType: string | null
 }
 
-const FALLBACK: Product[] = [
-  { id: "f1", title: "Spire Tough Case // Concept 01", price: 4500, imageUrl: "https://images.unsplash.com/photo-1586495777744-4413f21062fa?q=80&w=600", collectionTag: "Tough Case" },
-  { id: "f2", title: "Onyx MagSafe Slim Wallet", price: 5500, imageUrl: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=600", collectionTag: "MagSafe" },
-  { id: "f3", title: "Spire Armour Case // Pro Max", price: 4900, imageUrl: "https://images.unsplash.com/photo-1608248597481-496100c8c836?q=80&w=600", collectionTag: "Tough Case" },
-  { id: "f4", title: "Spire Slim Case // Arctic Frost", price: 3800, imageUrl: "https://images.unsplash.com/photo-1542496658-e33a6d0d50f6?q=80&w=600", collectionTag: "Slim Case" },
-]
+interface CollectionMeta {
+  type: string
+  eyebrow: string
+  title: string
+  blurb: string
+}
+
+const COLLECTIONS: Record<string, CollectionMeta> = {
+  "back-to-school": {
+    type: "BACK_TO_SCHOOL",
+    eyebrow: "Seasonal Drop",
+    title: "Back to School -  The Late Summer Drop",
+    blurb: "Desk-ready gear for the new semester. Notebooks, bottles, sleeves, and carry — printed on demand, shipped direct.",
+  },
+  "viral-drops": {
+    type: "VIRAL_TRENDS",
+    eyebrow: "Trending Now",
+    title: "Viral Drops - The Moment Series",
+    blurb: "Limited pieces built around the internet's current obsession. When the moment passes, so does the drop.",
+  },
+  essentials: {
+    type: "CORE_ESSENTIALS",
+    eyebrow: "Always On",
+    title: "Essentials - The Core Collection",
+    blurb: "The everyday line-up that never rotates out. Mugs, organizers, and carry staples restocked year-round.",
+  },
+}
 
 function formatPrice(cents: number) {
   return `$${(cents / 100).toFixed(2)}`
 }
 
-export default function CasesPage() {
+export default function CollectionPage() {
+  const { type } = useParams<{ type: string }>()
+  const meta = COLLECTIONS[type]
+
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState(false)
   const { addToCart } = useCart()
 
   useEffect(() => {
-    fetch("http://localhost:8080/api/products")
+    if (!meta) return
+    setLoading(true)
+    setFetchError(false)
+    fetch("http://localhost:8080/api/products/collection?type=" + meta.type)
       .then((res) => { if (!res.ok) throw new Error(); return res.json() })
       .then((data) => {
-        const all: Product[] = data.products ?? data
-        const cases = all.filter((p) =>
-          /case|armour|magsafe|wallet/i.test(p.collectionTag ?? "")
-        )
-        setProducts(cases.length > 0 ? cases : FALLBACK)
+        setProducts(data.products ?? data)
         setLoading(false)
       })
       .catch(() => {
-        setProducts(FALLBACK)
+        setProducts([])
         setFetchError(true)
         setLoading(false)
       })
-  }, [])
+  }, [meta])
+
+  if (!meta) notFound()
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -56,19 +83,19 @@ export default function CasesPage() {
         <section className="mx-auto max-w-7xl px-4 py-16">
           <div className="mb-12 text-center">
             <p className="text-xs font-medium tracking-widest uppercase text-muted-foreground">
-              Protective Precision
+              {meta.eyebrow}
             </p>
-            <h1 className="mt-3 font-serif text-4xl tracking-tight text-foreground md:text-5xl">
-              Phone Cases
+            <h1 className="mt-3 text-balance font-serif text-4xl tracking-tight text-foreground md:text-5xl">
+              {meta.title}
             </h1>
             <p className="mx-auto mt-4 max-w-md text-pretty leading-relaxed text-muted-foreground">
-              Precision-fit device armour. Dual-layer protection with a minimal footprint.
+              {meta.blurb}
             </p>
           </div>
 
           {fetchError && (
             <div className="mb-10 border border-border bg-secondary/30 px-4 py-3 text-center text-xs font-medium tracking-widest uppercase text-muted-foreground">
-              Displaying our signature collection items
+              The drop feed is offline — check back shortly
             </div>
           )}
 
@@ -85,13 +112,17 @@ export default function CasesPage() {
                 </div>
               ))}
             </div>
+          ) : products.length === 0 && !fetchError ? (
+            <p className="py-16 text-center text-xs font-medium tracking-widest uppercase text-muted-foreground">
+              This drop has ended — new pieces landing soon
+            </p>
           ) : (
             <div className="grid grid-cols-2 gap-6 md:grid-cols-3">
               {products.map((product) => (
                 <article key={product.id} className="group flex flex-col">
                   <div className="relative aspect-square overflow-hidden bg-secondary/40">
                     <span className="absolute left-3 top-3 z-10 bg-background/90 px-2.5 py-1 text-[10px] font-medium tracking-wide uppercase text-foreground">
-                      {product.collectionTag ?? "Case"}
+                      {product.collectionTag ?? meta.eyebrow}
                     </span>
                     {product.imageUrl ? (
                       <Image
@@ -118,7 +149,7 @@ export default function CasesPage() {
                           name: product.title,
                           price: product.price,
                           image: product.imageUrl ?? "",
-                          tag: product.collectionTag ?? "Case",
+                          tag: product.collectionTag ?? meta.eyebrow,
                         })
                       }
                       className="mt-2 w-full border border-border py-2 text-xs font-medium tracking-widest uppercase text-foreground transition-colors hover:bg-foreground hover:text-background"
