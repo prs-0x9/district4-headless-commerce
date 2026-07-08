@@ -1,31 +1,58 @@
 spring.application.name=district4-commerce
 
-# H2 in-memory database — no external instance required for local dev
-spring.datasource.url=jdbc:h2:mem:commercedb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
-spring.datasource.username=sa
-spring.datasource.password=
-spring.datasource.driver-class-name=org.h2.Driver
+# ── Datasource ────────────────────────────────────────────────────────────────
+# Railway: attach a PostgreSQL plugin and it injects SPRING_DATASOURCE_URL,
+# SPRING_DATASOURCE_USERNAME, and SPRING_DATASOURCE_PASSWORD automatically.
+# Local fallback: H2 in-memory — no external database required for development.
+spring.datasource.url=${SPRING_DATASOURCE_URL:jdbc:h2:mem:commercedb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}
+spring.datasource.username=${SPRING_DATASOURCE_USERNAME:sa}
+spring.datasource.password=${SPRING_DATASOURCE_PASSWORD:}
+spring.datasource.driver-class-name=${SPRING_DATASOURCE_DRIVER_CLASS_NAME:org.h2.Driver}
 
-spring.h2.console.enabled=true
+# H2 browser console — set H2_CONSOLE_ENABLED=false in production
+spring.h2.console.enabled=${H2_CONSOLE_ENABLED:true}
 spring.h2.console.path=/h2-console
 
-spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
-spring.jpa.hibernate.ddl-auto=update
+# ── JPA / Hibernate ───────────────────────────────────────────────────────────
+# Production: set SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect
+spring.jpa.database-platform=${SPRING_JPA_DATABASE_PLATFORM:org.hibernate.dialect.H2Dialect}
+# Use 'validate' after the initial production deploy to prevent destructive schema changes
+spring.jpa.hibernate.ddl-auto=${SPRING_JPA_DDL_AUTO:update}
 spring.jpa.show-sql=true
 spring.jpa.properties.hibernate.format_sql=true
 
-server.port=8080
+# ── Server ────────────────────────────────────────────────────────────────────
+# Railway assigns a dynamic PORT; fallback to 8080 locally
+server.port=${PORT:8080}
 
-# Printify — create a token at app.printify.com/app/settings/personal-access-tokens
-printify.api.key=YOUR_PRINTIFY_JWT_HERE
-# Your shop ID from the Printify dashboard (8-digit number).
-# Leave as "1" and the server will auto-discover it via GET /v1/shops.json.
-printify.shop.id=1
+# ── Printify ──────────────────────────────────────────────────────────────────
+# Create a token at app.printify.com → Settings → Personal Access Tokens
+printify.api.key=${PRINTIFY_API_KEY:YOUR_PRINTIFY_JWT_HERE}
+# Your shop ID from the Printify dashboard. Leave as 1 to auto-discover via API.
+printify.shop.id=${PRINTIFY_SHOP_ID:1}
 
-# Stripe — get these from dashboard.stripe.com
-stripe.api.key=sk_test_YOUR_STRIPE_SECRET_KEY
-stripe.webhook.secret=whsec_YOUR_WEBHOOK_SECRET
+# ── Stripe ────────────────────────────────────────────────────────────────────
+# Get these from dashboard.stripe.com
+stripe.api.key=${STRIPE_API_KEY:sk_test_YOUR_STRIPE_SECRET_KEY}
+stripe.webhook.secret=${STRIPE_WEBHOOK_SECRET:whsec_YOUR_WEBHOOK_SECRET}
 
-# Frontend origin — used for Stripe Checkout success/cancel redirect URLs
-# Change this in production (e.g. https://district4.com)
-app.frontend.url=http://localhost:3000
+# ── Frontend origin ───────────────────────────────────────────────────────────
+# Used for Stripe Checkout success/cancel redirect URLs
+app.frontend.url=${APP_FRONTEND_URL:http://localhost:3000}
+
+# ── Railway environment variable reference ────────────────────────────────────
+# Set these in the Railway dashboard under your service → Variables:
+#
+#   SPRING_DATASOURCE_URL              jdbc:postgresql://<host>:<port>/<db>
+#   SPRING_DATASOURCE_USERNAME         (Railway Postgres user)
+#   SPRING_DATASOURCE_PASSWORD         (Railway Postgres password)
+#   SPRING_DATASOURCE_DRIVER_CLASS_NAME  org.postgresql.Driver
+#   SPRING_JPA_DATABASE_PLATFORM       org.hibernate.dialect.PostgreSQLDialect
+#   SPRING_JPA_DDL_AUTO                update
+#   H2_CONSOLE_ENABLED                 false
+#   PORT                               (set automatically by Railway)
+#   PRINTIFY_API_KEY                   (your Printify JWT)
+#   PRINTIFY_SHOP_ID                   (your Printify shop ID)
+#   STRIPE_API_KEY                     (your Stripe secret key)
+#   STRIPE_WEBHOOK_SECRET              (your Stripe webhook signing secret)
+#   APP_FRONTEND_URL                   https://your-production-domain.com
