@@ -14,8 +14,7 @@ const COLUMNS = [
     title: "Support",
     links: [
       { label: "FAQ", href: "/faq" },
-      { label: "Shipping", href: "/faq" },
-      { label: "Returns", href: "/faq" },
+      { label: "Shipping & Returns", href: "/shipping" },
       { label: "Contact", href: "/contact" },
     ],
   },
@@ -87,9 +86,9 @@ export function Footer() {
         <div className="mt-16 flex flex-col items-center justify-between gap-4 border-t border-border pt-8 text-sm text-muted-foreground sm:flex-row">
           <p>© {new Date().getFullYear()} District4. All rights reserved.</p>
           <div className="flex gap-6">
-            <a href="#" className="transition-colors hover:text-foreground">Privacy</a>
-            <a href="#" className="transition-colors hover:text-foreground">Terms</a>
-            <a href="#" className="transition-colors hover:text-foreground">Cookies</a>
+            <a href="/privacy" className="transition-colors hover:text-foreground">Privacy</a>
+            <a href="/terms" className="transition-colors hover:text-foreground">Terms</a>
+            <a href="/cookies" className="transition-colors hover:text-foreground">Cookies</a>
           </div>
         </div>
       </div>
