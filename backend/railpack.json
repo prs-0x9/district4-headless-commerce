@@ -1,0 +1,9 @@
+{
+  "providers": ["java"],
+  "build": {
+    "cmds": ["mvn clean package -DskipTests"]
+  },
+  "deploy": {
+    "startCmd": "java -jar target/*.jar"
+  }
+}
