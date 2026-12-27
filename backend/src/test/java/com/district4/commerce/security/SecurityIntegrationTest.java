@@ -16,11 +16,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Runs the whole app on an in-memory database and checks who can do what. */
+/** Runs the whole app on an in-memory database and checks who can do what. Cookies are covered by SessionCookieTest. */
 @SpringBootTest(properties = {
     "app.admin.email=admin@example.com",
     "app.admin.password=correct-horse-battery",
@@ -106,16 +105,6 @@ class SecurityIntegrationTest {
                 {"items":[{"productId":"d4-vt-sticker-001","variantId":"d4-bts-backpack-001-blk","quantity":1}]}""").session(buyer))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error").value("Variant does not belong to product: d4-vt-sticker-001"));
-    }
-
-    @Test
-    void changesNeedACsrfTokenAndTheFirstVisitProvidesOne() throws Exception {
-        mvc.perform(get("/api/auth/me"))
-            .andExpect(status().isNoContent())
-            .andExpect(cookie().exists("XSRF-TOKEN"));
-        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"admin@example.com\",\"password\":\"correct-horse-battery\"}"))
-            .andExpect(status().isForbidden());
     }
 
     @Test
