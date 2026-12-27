@@ -24,16 +24,6 @@ export const metadata: Metadata = {
   title: 'District4 - Dynamic Seasonal Drops & Trending Curations',
   description:
     'Always in season. Always on trend. High-quality print-on-demand essentials and viral culture moments dropped for a limited time.',
-  generator: 'v0.app',
-  icons: {
-    icon: [
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
-    ],
-    apple: '/apple-icon.png',
-  },
 }
 
 export const viewport: Viewport = {

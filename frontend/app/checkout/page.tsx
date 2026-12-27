@@ -6,10 +6,9 @@ import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { useCart } from "@/lib/cartStore"
 import { useAuth } from "@/lib/authStore"
-
-function fmt(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`
-}
+import { apiUrl } from "@/lib/api"
+import { validateCheckout, type FieldErrors } from "@/lib/checkout-validation"
+import { formatPrice } from "@/lib/utils"
 
 const TAX_RATE = 0.08
 const FLAT_SHIPPING = 799
@@ -21,65 +20,9 @@ interface SuccessState {
   totalAmount: number
 }
 
-type FieldErrors = Partial<Record<
-  "fullName" | "email" | "street" | "city" | "state" | "zip" | "phone",
-  string
->>
-
 const FIELD_ORDER: Array<keyof FieldErrors> = [
   "fullName", "email", "street", "city", "state", "zip", "phone",
 ]
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const ZIP_RE   = /^[A-Za-z0-9][A-Za-z0-9\s\-]{2,9}$/
-const PHONE_RE = /^[\d\s\-().+]+$/
-
-function validate(fields: Record<string, string>): FieldErrors {
-  const e: FieldErrors = {}
-
-  if (!fields.fullName.trim()) {
-    e.fullName = "Full name is required."
-  } else if (fields.fullName.trim().split(/\s+/).length < 2) {
-    e.fullName = "Please enter both a first and last name."
-  }
-
-  if (!fields.email.trim()) {
-    e.email = "Email address is required."
-  } else if (!EMAIL_RE.test(fields.email.trim())) {
-    e.email = "Please enter a valid email address."
-  }
-
-  if (!fields.street.trim()) {
-    e.street = "Street address is required."
-  }
-
-  if (!fields.city.trim()) {
-    e.city = "City is required."
-  }
-
-  if (!fields.state.trim()) {
-    e.state = "State is required."
-  }
-
-  if (!fields.zip.trim()) {
-    e.zip = "ZIP / postal code is required."
-  } else if (!ZIP_RE.test(fields.zip.trim())) {
-    e.zip = "Enter a valid ZIP or postal code."
-  }
-
-  if (!fields.phone.trim()) {
-    e.phone = "Phone number is required."
-  } else if (!PHONE_RE.test(fields.phone.trim())) {
-    e.phone = "Phone may only contain digits, spaces, hyphens, or parentheses."
-  } else {
-    const digits = fields.phone.replace(/\D/g, "")
-    if (digits.length < 7) {
-      e.phone = "Phone number must contain at least 7 digits."
-    }
-  }
-
-  return e
-}
 
 const BASE_INPUT =
   "w-full border bg-transparent px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -133,7 +76,7 @@ export default function CheckoutPage() {
       phone:    (fd.get("phone")    as string ?? "").trim(),
     }
 
-    const errs = validate(fields)
+    const errs = validateCheckout(fields)
     if (Object.keys(errs).length > 0) {
       setErrors(errs)
       scrollToFirstError(errs)
@@ -156,7 +99,7 @@ export default function CheckoutPage() {
     }
 
     try {
-      const res = await fetch("http://localhost:8080/api/orders", {
+      const res = await fetch(apiUrl("/api/orders"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -416,7 +359,7 @@ export default function CheckoutPage() {
                       <p className="text-xs text-muted-foreground">Qty {item.quantity}</p>
                     </div>
                     <span className="shrink-0 font-mono text-sm text-foreground">
-                      {fmt(item.price * item.quantity)}
+                      {formatPrice(item.price * item.quantity)}
                     </span>
                   </li>
                 ))}
@@ -425,17 +368,17 @@ export default function CheckoutPage() {
 
             <div className="mt-6 space-y-2 border-t border-border pt-5 text-sm">
               <div className="flex justify-between text-muted-foreground">
-                <span>Subtotal</span><span className="font-mono">{fmt(subtotal)}</span>
+                <span>Subtotal</span><span className="font-mono">{formatPrice(subtotal)}</span>
               </div>
               <div className="flex justify-between text-muted-foreground">
                 <span>Shipping</span>
-                <span className="font-mono">{shipping === 0 ? "Free" : fmt(shipping)}</span>
+                <span className="font-mono">{shipping === 0 ? "Free" : formatPrice(shipping)}</span>
               </div>
               <div className="flex justify-between text-muted-foreground">
-                <span>Tax (8%)</span><span className="font-mono">{fmt(tax)}</span>
+                <span>Tax (8%)</span><span className="font-mono">{formatPrice(tax)}</span>
               </div>
               <div className="flex justify-between border-t border-border pt-3 font-medium text-foreground">
-                <span>Total</span><span className="font-mono">{fmt(total)}</span>
+                <span>Total</span><span className="font-mono">{formatPrice(total)}</span>
               </div>
             </div>
 
@@ -456,7 +399,7 @@ export default function CheckoutPage() {
 
             {subtotal > 0 && subtotal < FREE_SHIPPING_THRESHOLD && (
               <p className="mt-3 text-center text-xs text-muted-foreground">
-                Add {fmt(FREE_SHIPPING_THRESHOLD - subtotal)} more for free shipping
+                Add {formatPrice(FREE_SHIPPING_THRESHOLD - subtotal)} more for free shipping
               </p>
             )}
           </aside>

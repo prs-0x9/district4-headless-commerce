@@ -1,10 +1,12 @@
 package com.district4.commerce.controller;
 
 import com.district4.commerce.dto.auth.LoginRequest;
+import com.district4.commerce.dto.auth.RegisterRequest;
 import com.district4.commerce.dto.auth.SessionResponse;
 import com.district4.commerce.model.User;
 import com.district4.commerce.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.district4.commerce.util.PasswordUtils;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,36 +23,37 @@ import java.util.Optional;
 )
 public class AuthController {
 
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
+
+    public AuthController(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
 
     @PostMapping("/register")
-    public ResponseEntity<?> registerUser(@RequestBody User user) {
-        System.out.println("Incoming registration request for: " + user.getEmail());
-
-        if (user.getEmail() == null || user.getEmail().isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Email is required"));
-        }
-
-        String email = user.getEmail().toLowerCase().trim();
+    public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest request) {
+        String email = request.getEmail().toLowerCase().trim();
 
         if (userRepository.findByEmail(email).isPresent()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Email already exists"));
         }
 
-        user.setEmail(email);
-        User saved = userRepository.save(user);
+        User saved = userRepository.save(new User(
+            email,
+            PasswordUtils.hash(request.getPassword()),
+            request.getFirstName(),
+            request.getLastName()
+        ));
         return ResponseEntity.status(HttpStatus.CREATED).body(
             new SessionResponse(saved.getId(), saved.getEmail(), saved.getFirstName(), saved.getLastName())
         );
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
         String email = request.getEmail().toLowerCase().trim();
         Optional<User> found = userRepository.findByEmail(email);
 
-        if (found.isEmpty() || !found.get().getPassword().equals(request.getPassword())) {
+        if (found.isEmpty() || !PasswordUtils.verify(request.getPassword(), found.get().getPassword())) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                 Map.of("message", "Invalid email or password")
             );

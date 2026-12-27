@@ -3,10 +3,7 @@
 import Image from "next/image"
 import { X, Minus, Plus, Trash2 } from "lucide-react"
 import { useCart } from "@/lib/cartStore"
-
-function fmt(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`
-}
+import { formatPrice } from "@/lib/utils"
 
 export function CartDrawer() {
   const { items, isOpen, closeCart, removeFromCart, updateQuantity, subtotal } = useCart()
@@ -68,7 +65,7 @@ export function CartDrawer() {
 
                   <div className="flex flex-1 flex-col gap-1">
                     <p className="text-sm font-medium leading-snug text-foreground">{item.name}</p>
-                    <p className="font-mono text-xs text-muted-foreground">{fmt(item.price)}</p>
+                    <p className="font-mono text-xs text-muted-foreground">{formatPrice(item.price)}</p>
 
                     <div className="mt-auto flex items-center justify-between">
                       <div className="flex items-center border border-border">
@@ -109,7 +106,7 @@ export function CartDrawer() {
             <div className="space-y-4 border-t border-border px-6 py-6">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">Subtotal</span>
-                <span className="font-mono font-medium text-foreground">{fmt(subtotal)}</span>
+                <span className="font-mono font-medium text-foreground">{formatPrice(subtotal)}</span>
               </div>
               <a
                 href="/checkout"

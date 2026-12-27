@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { useAuth } from "@/lib/authStore"
+import { apiUrl } from "@/lib/api"
 
 interface OrderItemData {
   id: number
@@ -49,7 +50,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!hydrated || !session) { setLoading(false); return }
-    fetch("http://localhost:8080/api/orders")
+    fetch(apiUrl("/api/orders"))
       .then((res) => { if (!res.ok) throw new Error(); return res.json() })
       .then((data) => { setOrders(data); setLoading(false) })
       .catch(() => { setError("Failed to load orders."); setLoading(false) })
@@ -58,7 +59,7 @@ export default function AdminPage() {
   async function handleStatusChange(orderId: number, newStatus: string) {
     setUpdating(orderId)
     try {
-      const res = await fetch(`http://localhost:8080/api/orders/${orderId}/status`, {
+      const res = await fetch(apiUrl(`/api/orders/${orderId}/status`), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),

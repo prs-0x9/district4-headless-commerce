@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
+import { apiUrl } from "@/lib/api"
 
 interface OrderItemData {
   id: number
@@ -48,7 +49,7 @@ export default function OrdersPage() {
 
     try {
       const res = await fetch(
-        `http://localhost:8080/api/orders/search?email=${encodeURIComponent(email.trim())}`,
+        apiUrl(`/api/orders/search?email=${encodeURIComponent(email.trim())}`),
         { headers: { Accept: "application/json" } }
       )
       if (!res.ok) {

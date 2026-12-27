@@ -5,6 +5,8 @@ import { ShoppingBag } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useEffect, useState } from "react"
 import { useCart } from "@/lib/cartStore"
+import { apiUrl } from "@/lib/api"
+import { formatPrice } from "@/lib/utils"
 
 interface Product {
   id: string
@@ -45,17 +47,13 @@ const FALLBACK: Product[] = [
   },
 ]
 
-function formatPrice(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`
-}
-
 export function BestSellers() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const { addToCart } = useCart()
 
   useEffect(() => {
-    fetch("http://localhost:8080/api/products/collection?type=BACK_TO_SCHOOL")
+    fetch(apiUrl("/api/products/collection?type=BACK_TO_SCHOOL"))
       .then((res) => { if (!res.ok) throw new Error(); return res.json() })
       .then((data) => {
         const items: Product[] = data.products ?? data

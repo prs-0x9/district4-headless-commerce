@@ -6,6 +6,9 @@ import { notFound, useParams } from "next/navigation"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { useCart } from "@/lib/cartStore"
+import { apiUrl } from "@/lib/api"
+import { COLLECTIONS } from "@/lib/collections"
+import { formatPrice } from "@/lib/utils"
 
 interface Product {
   id: string
@@ -14,38 +17,6 @@ interface Product {
   imageUrl: string | null
   collectionTag: string | null
   collectionType: string | null
-}
-
-interface CollectionMeta {
-  type: string
-  eyebrow: string
-  title: string
-  blurb: string
-}
-
-const COLLECTIONS: Record<string, CollectionMeta> = {
-  "back-to-school": {
-    type: "BACK_TO_SCHOOL",
-    eyebrow: "Seasonal Drop",
-    title: "Back to School -  The Late Summer Drop",
-    blurb: "Desk-ready gear for the new semester. Notebooks, bottles, sleeves, and carry — printed on demand, shipped direct.",
-  },
-  "viral-drops": {
-    type: "VIRAL_TRENDS",
-    eyebrow: "Trending Now",
-    title: "Viral Drops - The Moment Series",
-    blurb: "Limited pieces built around the internet's current obsession. When the moment passes, so does the drop.",
-  },
-  essentials: {
-    type: "CORE_ESSENTIALS",
-    eyebrow: "Always On",
-    title: "Essentials - The Core Collection",
-    blurb: "The everyday line-up that never rotates out. Mugs, organizers, and carry staples restocked year-round.",
-  },
-}
-
-function formatPrice(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`
 }
 
 export default function CollectionPage() {
@@ -61,7 +32,7 @@ export default function CollectionPage() {
     if (!meta) return
     setLoading(true)
     setFetchError(false)
-    fetch("http://localhost:8080/api/products/collection?type=" + meta.type)
+    fetch(apiUrl("/api/products/collection?type=" + meta.type))
       .then((res) => { if (!res.ok) throw new Error(); return res.json() })
       .then((data) => {
         setProducts(data.products ?? data)

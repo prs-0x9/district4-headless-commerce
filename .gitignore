@@ -11,6 +11,7 @@ backend/.mvn/wrapper/maven-wrapper.jar
 frontend/node_modules/
 frontend/.next/
 frontend/.env*
+!frontend/.env.example
 
 # Stripe CLI binary
 stripe.exe

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import { X, Search } from "lucide-react"
+import { apiUrl } from "@/lib/api"
+import { formatPrice } from "@/lib/utils"
 
 interface Product {
   id: string
@@ -15,10 +17,6 @@ const TYPE_SLUG: Record<string, string> = {
   BACK_TO_SCHOOL: "back-to-school",
   VIRAL_TRENDS: "viral-drops",
   CORE_ESSENTIALS: "essentials",
-}
-
-function formatPrice(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`
 }
 
 interface Props {
@@ -37,7 +35,7 @@ export function SearchModal({ open, onClose }: Props) {
   useEffect(() => {
     if (!open || allProducts.length > 0) return
     setLoading(true)
-    fetch("http://localhost:8080/api/products")
+    fetch(apiUrl("/api/products"))
       .then((r) => r.json())
       .then((data) => {
         setAllProducts(data.products ?? data)

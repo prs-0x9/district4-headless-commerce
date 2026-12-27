@@ -3,9 +3,8 @@
 import { useTheme } from "next-themes"
 import { useEffect } from "react"
 
-// Inlined SVG content from app/icon.svg and app/icon-dark.svg.
-// Using data URLs avoids any dependency on file-serving — app/ files other than
-// icon.svg are not automatically served as static assets by Next.js.
+// Swaps the static app/icon.svg favicon to match the active theme.
+// Data URLs keep both variants inline, so neither needs its own file.
 const DARK_SVG = encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#0a0a0a"/><text x="50%" y="55%" font-family="Georgia, 'Times New Roman', serif" font-size="22" font-weight="bold" fill="#ffffff" dominant-baseline="middle" text-anchor="middle">4</text></svg>`
 )

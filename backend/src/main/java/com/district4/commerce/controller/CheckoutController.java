@@ -195,7 +195,7 @@ public class CheckoutController {
 
             SessionCreateParams params = SessionCreateParams.builder()
                     .setMode(SessionCreateParams.Mode.PAYMENT)
-                    .setSuccessUrl(frontendUrl + "/checkout/confirmed?session_id={CHECKOUT_SESSION_ID}")
+                    .setSuccessUrl(frontendUrl + "/checkout/success?session_id={CHECKOUT_SESSION_ID}")
                     .setCancelUrl(frontendUrl + "/")
                     .addAllLineItem(lineItems)
                     .putAllMetadata(metadata)

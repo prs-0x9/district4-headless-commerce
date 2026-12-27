@@ -3,81 +3,17 @@
  *
  * Run: npx vitest run
  *
- * These tests exercise pure business-logic functions extracted from the store and
- * collection routing — no browser, no DOM, no Next.js server required.
+ * These tests exercise the pure business logic in lib/: no browser, DOM or
+ * Next.js server required.
  */
 
 import { describe, it, expect } from "vitest"
+import { cartReducer as reducer, type CartState } from "@/lib/cart-reducer"
+import { validateCheckout as validate } from "@/lib/checkout-validation"
+import { COLLECTIONS } from "@/lib/collections"
+import { formatPrice } from "@/lib/utils"
 
-// ─── Cart reducer helpers ────────────────────────────────────────────────────
-
-type CartItem = {
-  id: string
-  name: string
-  price: number
-  image: string
-  tag: string
-  quantity: number
-}
-
-type State = { items: CartItem[]; isOpen: boolean }
-type Action =
-  | { type: "ADD"; item: Omit<CartItem, "quantity"> }
-  | { type: "REMOVE"; id: string }
-  | { type: "UPDATE_QTY"; id: string; quantity: number }
-  | { type: "CLEAR" }
-  | { type: "OPEN" }
-  | { type: "CLOSE" }
-  | { type: "TOGGLE" }
-  | { type: "HYDRATE"; items: CartItem[] }
-
-function reducer(state: State, action: Action): State {
-  switch (action.type) {
-    case "HYDRATE":
-      return { ...state, items: action.items }
-    case "ADD": {
-      const existing = state.items.find((i) => i.id === action.item.id)
-      if (existing) {
-        return {
-          ...state,
-          items: state.items.map((i) =>
-            i.id === action.item.id ? { ...i, quantity: i.quantity + 1 } : i
-          ),
-          isOpen: true,
-        }
-      }
-      return {
-        ...state,
-        items: [...state.items, { ...action.item, quantity: 1 }],
-        isOpen: true,
-      }
-    }
-    case "REMOVE":
-      return { ...state, items: state.items.filter((i) => i.id !== action.id) }
-    case "UPDATE_QTY":
-      if (action.quantity <= 0) {
-        return { ...state, items: state.items.filter((i) => i.id !== action.id) }
-      }
-      return {
-        ...state,
-        items: state.items.map((i) =>
-          i.id === action.id ? { ...i, quantity: action.quantity } : i
-        ),
-      }
-    case "CLEAR":
-      return { ...state, items: [] }
-    case "OPEN":
-      return { ...state, isOpen: true }
-    case "CLOSE":
-      return { ...state, isOpen: false }
-    case "TOGGLE":
-      return { ...state, isOpen: !state.isOpen }
-    default:
-      return state
-  }
-}
-
-const EMPTY: State = { items: [], isOpen: false }
+const EMPTY: CartState = { items: [], isOpen: false }
 
 const NOTEBOOK = {
   id: "d4-bts-notebook-001",
@@ -227,28 +163,16 @@ describe("checkout subtotal calculation", () => {
 // ─── 5. Collection route → backend type mapping ─────────────────────────────
 
 describe("collection slug → collectionType mapping", () => {
-  const SLUG_TO_TYPE: Record<string, string> = {
-    "back-to-school": "BACK_TO_SCHOOL",
-    "viral-drops": "VIRAL_TRENDS",
-    essentials: "CORE_ESSENTIALS",
-  }
-
-  const COLLECTIONS: Record<string, { type: string; eyebrow: string }> = {
-    "back-to-school": { type: "BACK_TO_SCHOOL", eyebrow: "Seasonal" },
-    "viral-drops": { type: "VIRAL_TRENDS", eyebrow: "Trending Now" },
-    essentials: { type: "CORE_ESSENTIALS", eyebrow: "Always On" },
-  }
-
   it("maps back-to-school slug to BACK_TO_SCHOOL backend type", () => {
-    expect(SLUG_TO_TYPE["back-to-school"]).toBe("BACK_TO_SCHOOL")
+    expect(COLLECTIONS["back-to-school"].type).toBe("BACK_TO_SCHOOL")
   })
 
   it("maps viral-drops slug to VIRAL_TRENDS backend type", () => {
-    expect(SLUG_TO_TYPE["viral-drops"]).toBe("VIRAL_TRENDS")
+    expect(COLLECTIONS["viral-drops"].type).toBe("VIRAL_TRENDS")
   })
 
   it("maps essentials slug to CORE_ESSENTIALS backend type", () => {
-    expect(SLUG_TO_TYPE["essentials"]).toBe("CORE_ESSENTIALS")
+    expect(COLLECTIONS["essentials"].type).toBe("CORE_ESSENTIALS")
   })
 
   it("backend normalizes slug-style input to enum (replaces - with _)", () => {
@@ -274,10 +198,6 @@ describe("collection slug → collectionType mapping", () => {
 // ─── 6. Price display formatting ────────────────────────────────────────────
 
 describe("formatPrice utility", () => {
-  function formatPrice(cents: number): string {
-    return `$${(cents / 100).toFixed(2)}`
-  }
-
   it("formats 1800 cents as $18.00", () => {
     expect(formatPrice(1800)).toBe("$18.00")
   })
@@ -354,53 +274,6 @@ describe("navbar cart badge count", () => {
 // ─── 8. Checkout form validation guardrails ──────────────────────────────────
 
 describe("checkout form validation guardrails", () => {
-  // Inlined validate() — mirrors app/checkout/page.tsx exactly
-  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  const ZIP_RE   = /^[A-Za-z0-9][A-Za-z0-9\s\-]{2,9}$/
-  const PHONE_RE = /^[\d\s\-()+.]+$/
-
-  type FieldErrors = Partial<Record<
-    "fullName" | "email" | "street" | "city" | "state" | "zip" | "phone",
-    string
-  >>
-
-  function validate(fields: Record<string, string>): FieldErrors {
-    const e: FieldErrors = {}
-
-    if (!fields.fullName.trim()) {
-      e.fullName = "Full name is required."
-    } else if (fields.fullName.trim().split(/\s+/).length < 2) {
-      e.fullName = "Please enter both a first and last name."
-    }
-
-    if (!fields.email.trim()) {
-      e.email = "Email address is required."
-    } else if (!EMAIL_RE.test(fields.email.trim())) {
-      e.email = "Please enter a valid email address."
-    }
-
-    if (!fields.street.trim()) e.street = "Street address is required."
-    if (!fields.city.trim())   e.city   = "City is required."
-    if (!fields.state.trim())  e.state  = "State is required."
-
-    if (!fields.zip.trim()) {
-      e.zip = "ZIP / postal code is required."
-    } else if (!ZIP_RE.test(fields.zip.trim())) {
-      e.zip = "Enter a valid ZIP or postal code."
-    }
-
-    if (!fields.phone.trim()) {
-      e.phone = "Phone number is required."
-    } else if (!PHONE_RE.test(fields.phone.trim())) {
-      e.phone = "Phone may only contain digits, spaces, hyphens, or parentheses."
-    } else {
-      const digits = fields.phone.replace(/\D/g, "")
-      if (digits.length < 7) e.phone = "Phone number must contain at least 7 digits."
-    }
-
-    return e
-  }
-
   const VALID = {
     fullName: "Jordan Ellis",
     email:    "jordan@district4.com",
