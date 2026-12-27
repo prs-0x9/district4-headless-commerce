@@ -10,6 +10,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -341,11 +342,9 @@ class OrderControllerTest {
         return o;
     }
 
-    /** Returns a copy stamped with a generated id (simulates what JPA returns after save). */
+    /** Stamps a generated id on the order, as JPA does when it saves a new entity. */
     private Order savedCopy(Order source, Long id) {
-        // Reflection-free: we re-use the same instance and stamp it via a test-only approach.
-        // OrderRepository.save() in prod returns the same managed entity with id populated.
-        // Here we just verify behavior, so returning the same object is fine.
-        return source; // id verified separately where needed
+        ReflectionTestUtils.setField(source, "id", id);
+        return source;
     }
 }

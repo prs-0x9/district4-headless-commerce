@@ -85,9 +85,12 @@ class WebhookControllerTest {
         );
         Map<String, String> meta = meta(addr, "jane@example.com", "shop_42", "9876543", 2);
 
+        // Build the mock first: Mockito forbids stubbing inside another thenReturn()
+        Event stripeEvent = event("payment_intent.succeeded", "pi_abc123", meta);
+
         try (MockedStatic<Webhook> wh = Mockito.mockStatic(Webhook.class)) {
             wh.when(() -> Webhook.constructEvent(anyString(), anyString(), anyString()))
-              .thenReturn(event("payment_intent.succeeded", "pi_abc123", meta));
+              .thenReturn(stripeEvent);
 
             when(printifySyncService.createOrder(any())).thenReturn("pfy_order_99");
 
@@ -131,9 +134,12 @@ class WebhookControllerTest {
         meta.put("shopId", "shop_1");
         // no "items" key → should abort early
 
+        // Build the mock first: Mockito forbids stubbing inside another thenReturn()
+        Event stripeEvent = event("payment_intent.succeeded", "pi_no_items", meta);
+
         try (MockedStatic<Webhook> wh = Mockito.mockStatic(Webhook.class)) {
             wh.when(() -> Webhook.constructEvent(anyString(), anyString(), anyString()))
-              .thenReturn(event("payment_intent.succeeded", "pi_no_items", meta));
+              .thenReturn(stripeEvent);
 
             ResponseEntity<String> res = controller.handleStripeWebhook(RAW_PAYLOAD, SIG_HEADER);
 
@@ -148,9 +154,12 @@ class WebhookControllerTest {
         ShippingAddress incomplete = addr("John Doe", null, null, null, null, null, null, null);
         Map<String, String> meta = meta(incomplete, "", "shop_1", "1234567", 1);
 
+        // Build the mock first: Mockito forbids stubbing inside another thenReturn()
+        Event stripeEvent = event("payment_intent.succeeded", "pi_bad_addr", meta);
+
         try (MockedStatic<Webhook> wh = Mockito.mockStatic(Webhook.class)) {
             wh.when(() -> Webhook.constructEvent(anyString(), anyString(), anyString()))
-              .thenReturn(event("payment_intent.succeeded", "pi_bad_addr", meta));
+              .thenReturn(stripeEvent);
 
             ResponseEntity<String> res = controller.handleStripeWebhook(RAW_PAYLOAD, SIG_HEADER);
 
