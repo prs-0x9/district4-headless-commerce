@@ -120,8 +120,6 @@ fi
 # Determine user home
 if [ "${MAVEN_USER_HOME:-}" != "" ]; then
   USER_HOME="${MAVEN_USER_HOME}"
-elif [ "${user.home:-}" != "" ]; then
-  USER_HOME="${user.home}"
 else
   USER_HOME="$HOME"
 fi

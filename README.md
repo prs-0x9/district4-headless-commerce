@@ -2,7 +2,7 @@
 
 A full-stack storefront for seasonal, print-on-demand products. A Next.js frontend talks to a Spring Boot API, which integrates with Stripe for payments and Printify for fulfillment.
 
-> **Status:** Portfolio project, not a live store. District4 now sells through Etsy, and this repo is the custom storefront that came first. I built it with a lot of help from AI tools (see [How it was built](#how-it-was-built)). The storefront checkout runs in demo mode and never charges a card.
+> **Status:** Portfolio project, not a live store. District4 now sells through Etsy, and this repo is the custom storefront that came first. AI tools wrote most of the code, and [How it was built](#how-it-was-built) covers who did what. The storefront checkout runs in demo mode and never charges a card.
 
 ## Features
 
@@ -38,15 +38,17 @@ The storefront's demo checkout saves orders directly through `/api/orders`. The 
 
 ## Run it locally
 
-You need Java 21, Maven and Node.js 22. No Stripe or Printify account is needed to browse the seeded catalog.
+You need Java 21 and Node.js 22. No Stripe or Printify account is needed to browse the seeded catalog.
 
 **1. Start the API** at http://localhost:8080
 
 ```bash
 cd backend
 cp src/main/resources/application.properties.example src/main/resources/application.properties
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
+
+On Windows, use `.\mvnw.cmd spring-boot:run`.
 
 **2. Start the storefront** at http://localhost:3000
 
@@ -61,8 +63,8 @@ To use another API address, copy `frontend/.env.example` to `frontend/.env.local
 ## Tests
 
 ```bash
-cd backend && mvn test
-cd frontend && npm test
+(cd backend && ./mvnw test)
+(cd frontend && npm test)
 ```
 
 ## API overview
@@ -91,6 +93,14 @@ These would need to be fixed before running it as a real store:
 
 ## How it was built
 
-I didn't write all of this by hand. AI coding tools generated much of the code, and the first version of the UI came from [v0](https://v0.app). AI also helped with the later cleanup, tests and this README.
+The idea came from my job as a seasonal team associate at Walmart, where one department gets reset for every holiday. I wanted an online store that worked the same way. It started as a streetwear shop, but I dropped that because Printify's print areas were too limiting and I didn't think the audience was right. The collections in this repo come from that change.
+
+AI wrote most of the code:
+
+- **Gemini** helped me plan. It suggested the stack and drafted most of the coding prompts.
+- **Claude Code** wrote most of the backend and frontend from those prompts, and later helped with cleanup, tests and this README.
+- **[v0](https://v0.app)** generated the storefront design, after several earlier versions didn't look right.
+
+My part was deciding what to build and changing direction when it wasn't working. I also set up the Stripe and Printify accounts, ran and tested the app locally, tracked down errors with the AI tools, moved the v0 design into the project, and worked on the Vercel and Railway deployments.
 
 Product photos are from [Unsplash](https://unsplash.com).
