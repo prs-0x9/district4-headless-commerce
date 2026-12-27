@@ -2,7 +2,7 @@
 
 A full-stack storefront for seasonal, print-on-demand products. A Next.js frontend talks to a Spring Boot API, which integrates with Stripe for payments and Printify for fulfillment.
 
-> **Status:** Portfolio project, not a live store. District4 now sells through Etsy, and this repo preserves the custom storefront I built first. The storefront checkout runs in demo mode and never charges a card.
+> **Status:** Portfolio project, not a live store. District4 now sells through Etsy, and this repo is the custom storefront that came first. I built it with a lot of help from AI tools (see [How it was built](#how-it-was-built)). The storefront checkout runs in demo mode and never charges a card.
 
 ## Features
 
@@ -89,6 +89,8 @@ These would need to be fixed before running it as a real store:
 - The demo catalog is reseeded on every startup, which replaces any products synced from Printify.
 - Allowed CORS origins are fixed to localhost.
 
-## Credits
+## How it was built
 
-The initial UI was scaffolded with [v0](https://v0.app). Product photos are from [Unsplash](https://unsplash.com).
+I didn't write all of this by hand. AI coding tools generated much of the code, and the first version of the UI came from [v0](https://v0.app). AI also helped with the later cleanup, tests and this README.
+
+Product photos are from [Unsplash](https://unsplash.com).
