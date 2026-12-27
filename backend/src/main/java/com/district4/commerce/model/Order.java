@@ -2,8 +2,6 @@ package com.district4.commerce.model;
 
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,20 +14,31 @@ public class Order {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotBlank(message = "Customer name is required")
+    /** The account that placed the order. Decides who can see it. */
+    @Column(nullable = false)
+    private String accountEmail;
+
     @Column(nullable = false)
     private String customerName;
 
-    @NotBlank(message = "Email is required")
+    /** Contact address typed at checkout. May differ from the account. */
     @Column(nullable = false)
     private String email;
 
-    @NotBlank(message = "Shipping address is required")
-    @Column(columnDefinition = "TEXT")
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String shippingAddress;
 
     @Column(nullable = false)
-    private Double totalAmount;
+    private long subtotalCents;
+
+    @Column(nullable = false)
+    private long shippingCents;
+
+    @Column(nullable = false)
+    private long taxCents;
+
+    @Column(nullable = false)
+    private long totalCents;
 
     @Column(nullable = false)
     private LocalDateTime orderDate;
@@ -37,20 +46,18 @@ public class Order {
     @Column(nullable = false)
     private String status = "PENDING";
 
-    @Size(min = 1, message = "Order must contain at least one item")
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @JsonManagedReference
     private List<OrderItem> items = new ArrayList<>();
 
     protected Order() {}
 
-    public Order(String customerName, String email, String shippingAddress, Double totalAmount) {
+    public Order(String accountEmail, String customerName, String email, String shippingAddress) {
+        this.accountEmail = accountEmail;
         this.customerName = customerName;
         this.email = email;
         this.shippingAddress = shippingAddress;
-        this.totalAmount = totalAmount;
         this.orderDate = LocalDateTime.now();
-        this.status = "PENDING";
     }
 
     public void addItem(OrderItem item) {
@@ -58,22 +65,26 @@ public class Order {
         item.setOrder(this);
     }
 
+    /** Sets every amount together, so the total can't drift from its parts. */
+    public void setTotals(long subtotalCents, long shippingCents, long taxCents) {
+        this.subtotalCents = subtotalCents;
+        this.shippingCents = shippingCents;
+        this.taxCents = taxCents;
+        this.totalCents = subtotalCents + shippingCents + taxCents;
+    }
+
     public Long getId() { return id; }
+    public String getAccountEmail() { return accountEmail; }
     public String getCustomerName() { return customerName; }
     public String getEmail() { return email; }
     public String getShippingAddress() { return shippingAddress; }
-    public Double getTotalAmount() { return totalAmount; }
+    public long getSubtotalCents() { return subtotalCents; }
+    public long getShippingCents() { return shippingCents; }
+    public long getTaxCents() { return taxCents; }
+    public long getTotalCents() { return totalCents; }
     public LocalDateTime getOrderDate() { return orderDate; }
     public String getStatus() { return status; }
     public List<OrderItem> getItems() { return items; }
 
-    public void setCustomerName(String customerName) { this.customerName = customerName; }
-    public void setEmail(String email) { this.email = email; }
-    public void setShippingAddress(String shippingAddress) { this.shippingAddress = shippingAddress; }
-    public void setTotalAmount(Double totalAmount) { this.totalAmount = totalAmount; }
-    public void setOrderDate(LocalDateTime orderDate) { this.orderDate = orderDate; }
     public void setStatus(String status) { this.status = status; }
-    public void setItems(List<OrderItem> items) {
-        this.items = items;
-    }
 }

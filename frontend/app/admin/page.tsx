@@ -4,25 +4,9 @@ import { useEffect, useState } from "react"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { useAuth } from "@/lib/authStore"
-import { apiUrl } from "@/lib/api"
-
-interface OrderItemData {
-  id: number
-  productName: string
-  quantity: number
-  price: number
-}
-
-interface OrderData {
-  id: number
-  customerName: string
-  email: string
-  shippingAddress: string
-  totalAmount: number
-  orderDate: string
-  status: string
-  items: OrderItemData[]
-}
+import { apiFetch } from "@/lib/api"
+import type { Order } from "@/lib/orders"
+import { formatPrice } from "@/lib/utils"
 
 type Status = "PENDING" | "SHIPPED" | "DELIVERED"
 const STATUSES: Status[] = ["PENDING", "SHIPPED", "DELIVERED"]
@@ -43,29 +27,29 @@ function statusStyles(status: string): string {
 
 export default function AdminPage() {
   const { session, hydrated } = useAuth()
-  const [orders, setOrders]   = useState<OrderData[]>([])
+  const isAdmin = session?.role === "ADMIN"
+  const [orders, setOrders]   = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError]     = useState<string | null>(null)
   const [updating, setUpdating] = useState<number | null>(null)
 
   useEffect(() => {
-    if (!hydrated || !session) { setLoading(false); return }
-    fetch(apiUrl("/api/orders"))
+    if (!hydrated || !isAdmin) { setLoading(false); return }
+    apiFetch("/api/orders")
       .then((res) => { if (!res.ok) throw new Error(); return res.json() })
       .then((data) => { setOrders(data); setLoading(false) })
       .catch(() => { setError("Failed to load orders."); setLoading(false) })
-  }, [hydrated, session])
+  }, [hydrated, isAdmin])
 
   async function handleStatusChange(orderId: number, newStatus: string) {
     setUpdating(orderId)
     try {
-      const res = await fetch(apiUrl(`/api/orders/${orderId}/status`), {
+      const res = await apiFetch(`/api/orders/${orderId}/status`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       })
       if (!res.ok) throw new Error()
-      const updated: OrderData = await res.json()
+      const updated: Order = await res.json()
       setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)))
     } catch {
       // Row stays unchanged on failure — network error is transient
@@ -77,20 +61,21 @@ export default function AdminPage() {
   // ── Auth guard ────────────────────────────────────────────────────────────
   if (!hydrated) return null
 
-  if (!session) {
+  // Hides the page only. The API is what refuses anyone who isn't an admin.
+  if (!isAdmin) {
     return (
       <div className="min-h-screen bg-background text-foreground">
         <Navbar />
         <main className="flex min-h-[70vh] flex-col items-center justify-center gap-6 px-4 text-center">
           <p className="text-xs font-medium tracking-widest uppercase text-muted-foreground">Restricted</p>
           <h1 className="font-serif text-3xl tracking-tight text-foreground">
-            Sign in to access the dashboard
+            {session ? "Your account doesn't have access" : "Sign in to access the dashboard"}
           </h1>
           <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
             This area is reserved for store administrators.
           </p>
-          <a href="/login" className="bg-foreground px-10 py-3 text-xs font-medium tracking-widest uppercase text-background transition-opacity hover:opacity-80">
-            Sign in
+          <a href={session ? "/" : "/login"} className="bg-foreground px-10 py-3 text-xs font-medium tracking-widest uppercase text-background transition-opacity hover:opacity-80">
+            {session ? "Back to the store" : "Sign in"}
           </a>
         </main>
         <Footer />
@@ -186,7 +171,7 @@ export default function AdminPage() {
 
                     {/* Total */}
                     <td className="py-4 pr-6 font-mono text-sm text-foreground whitespace-nowrap">
-                      ${order.totalAmount.toFixed(2)}
+                      {formatPrice(order.totalCents)}
                     </td>
 
                     {/* Status badge */}
@@ -240,7 +225,7 @@ export default function AdminPage() {
                     <li key={item.id} className="flex items-center justify-between px-5 py-3 text-xs text-muted-foreground">
                       <span>{item.productName}</span>
                       <span className="font-mono">
-                        {item.quantity} × ${item.price.toFixed(2)} = ${(item.quantity * item.price).toFixed(2)}
+                        {item.quantity} × {formatPrice(item.unitPriceCents)} = {formatPrice(item.quantity * item.unitPriceCents)}
                       </span>
                     </li>
                   ))}

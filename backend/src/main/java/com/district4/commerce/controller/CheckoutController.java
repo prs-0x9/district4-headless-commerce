@@ -14,6 +14,7 @@ import com.stripe.model.PaymentIntent;
 import com.stripe.model.checkout.Session;
 import com.stripe.param.PaymentIntentCreateParams;
 import com.stripe.param.checkout.SessionCreateParams;
+import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,7 +28,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/checkout")
-@CrossOrigin(origins = "http://localhost:3000")
 public class CheckoutController {
 
     private static final Logger log = LoggerFactory.getLogger(CheckoutController.class);
@@ -53,7 +53,7 @@ public class CheckoutController {
     }
 
     @PostMapping
-    public ResponseEntity<?> createPaymentIntent(@RequestBody CheckoutRequest request) {
+    public ResponseEntity<?> createPaymentIntent(@Valid @RequestBody CheckoutRequest request) {
         if (request.getItems() == null || request.getItems().isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "No items in request"));
         }
@@ -66,6 +66,12 @@ public class CheckoutController {
                 log.warn("Product not found during checkout: {}", item.getProductId());
                 return ResponseEntity.badRequest().body(
                         Map.of("error", "Product not found: " + item.getProductId()));
+            }
+
+            // Otherwise a buyer could pay for a cheap product and receive another product's variant
+            if (!hasVariant(product, item.getVariantId())) {
+                return ResponseEntity.badRequest().body(
+                        Map.of("error", "Variant does not belong to product: " + item.getProductId()));
             }
 
             // Live inventory gate — checks Printify's stock API before charging
@@ -134,7 +140,7 @@ public class CheckoutController {
      * The frontend can send the user directly to that URL; no card details touch our servers.
      */
     @PostMapping("/session")
-    public ResponseEntity<?> createCheckoutSession(@RequestBody CheckoutRequest request) {
+    public ResponseEntity<?> createCheckoutSession(@Valid @RequestBody CheckoutRequest request) {
         if (request.getItems() == null || request.getItems().isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "No items in request"));
         }
@@ -147,6 +153,12 @@ public class CheckoutController {
                 log.warn("Product not found during session checkout: {}", item.getProductId());
                 return ResponseEntity.badRequest().body(
                         Map.of("error", "Product not found: " + item.getProductId()));
+            }
+
+            // Otherwise a buyer could pay for a cheap product and receive another product's variant
+            if (!hasVariant(product, item.getVariantId())) {
+                return ResponseEntity.badRequest().body(
+                        Map.of("error", "Variant does not belong to product: " + item.getProductId()));
             }
 
             if (!inventoryCheckService.isVariantAvailable(item.getProductId(), item.getVariantId())) {
@@ -222,6 +234,10 @@ public class CheckoutController {
             log.error("Stripe error creating Checkout Session: {} ({})", e.getMessage(), e.getCode());
             return ResponseEntity.internalServerError().body(Map.of("error", "Payment provider error"));
         }
+    }
+
+    private static boolean hasVariant(Product product, String variantId) {
+        return product.getVariants().stream().anyMatch(v -> v.getId().equals(variantId));
     }
 
     /** Stripe metadata values are capped at 500 characters. */

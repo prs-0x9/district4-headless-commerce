@@ -2,6 +2,7 @@ package com.district4.commerce.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -44,6 +45,16 @@ public class GlobalExceptionHandler {
             "status", 400,
             "error", "Bad Request",
             "message", ex.getMessage() != null ? ex.getMessage() : "Invalid request parameters",
+            "timestamp", Instant.now().toString()
+        ));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+            "status", 400,
+            "error", "Bad Request",
+            "message", "Request body is missing or is not valid JSON",
             "timestamp", Instant.now().toString()
         ));
     }

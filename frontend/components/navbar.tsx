@@ -21,6 +21,16 @@ export function Navbar() {
   const { totalItems, toggleCart, clearCart } = useCart()
   const { session, hydrated, logout } = useAuth()
 
+  async function handleSignOut() {
+    try {
+      await logout()
+      clearCart()
+      setUserMenuOpen(false)
+    } catch {
+      // Still signed in, so leave the menu open to try again
+    }
+  }
+
   return (
     <>
     <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
@@ -90,9 +100,17 @@ export function Navbar() {
                     <p className="text-xs font-medium text-foreground">{session.firstName} {session.lastName}</p>
                     <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{session.email}</p>
                   </div>
+                  <a href="/orders" className="block border-b border-border px-4 py-3 text-xs font-medium tracking-widest uppercase text-muted-foreground transition-colors hover:bg-secondary/40 hover:text-foreground">
+                    My orders
+                  </a>
+                  {session.role === "ADMIN" && (
+                    <a href="/admin" className="block border-b border-border px-4 py-3 text-xs font-medium tracking-widest uppercase text-muted-foreground transition-colors hover:bg-secondary/40 hover:text-foreground">
+                      Dashboard
+                    </a>
+                  )}
                   <button
                     type="button"
-                    onClick={() => { logout(); clearCart(); setUserMenuOpen(false) }}
+                    onClick={handleSignOut}
                     className="w-full px-4 py-3 text-left text-xs font-medium tracking-widest uppercase text-muted-foreground transition-colors hover:bg-secondary/40 hover:text-foreground"
                   >
                     Sign out

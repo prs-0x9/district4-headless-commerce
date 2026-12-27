@@ -6,7 +6,7 @@ import { notFound, useParams } from "next/navigation"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { useCart } from "@/lib/cartStore"
-import { apiUrl } from "@/lib/api"
+import { apiFetch } from "@/lib/api"
 import { COLLECTIONS } from "@/lib/collections"
 import { formatPrice } from "@/lib/utils"
 
@@ -32,7 +32,7 @@ export default function CollectionPage() {
     if (!meta) return
     setLoading(true)
     setFetchError(false)
-    fetch(apiUrl("/api/products/collection?type=" + meta.type))
+    apiFetch("/api/products/collection?type=" + meta.type)
       .then((res) => { if (!res.ok) throw new Error(); return res.json() })
       .then((data) => {
         setProducts(data.products ?? data)

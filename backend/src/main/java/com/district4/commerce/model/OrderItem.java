@@ -3,6 +3,7 @@ package com.district4.commerce.model;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 
+/** One line of an order. Copies the title and price so later catalog changes don't rewrite history. */
 @Entity
 @Table(name = "order_items")
 public class OrderItem {
@@ -17,38 +18,38 @@ public class OrderItem {
     private Order order;
 
     @Column(nullable = false)
+    private String productId;
+
+    @Column(nullable = false, length = 512)
     private String productName;
 
     @Column(nullable = false)
     private Integer quantity;
 
     @Column(nullable = false)
-    private Double price;
+    private Integer unitPriceCents;
+
+    /** Printify variant to produce. Null until a product variant is linked. */
+    @Column(name = "printify_variant_id")
+    private Long printifyVariantId;
 
     protected OrderItem() {}
 
-    public OrderItem(String productName, Integer quantity, Double price) {
+    public OrderItem(String productId, String productName, Integer quantity, Integer unitPriceCents) {
+        this.productId = productId;
         this.productName = productName;
         this.quantity = quantity;
-        this.price = price;
+        this.unitPriceCents = unitPriceCents;
     }
 
     public Long getId() { return id; }
     public Order getOrder() { return order; }
+    public String getProductId() { return productId; }
     public String getProductName() { return productName; }
     public Integer getQuantity() { return quantity; }
-    public Double getPrice() { return price; }
-
-    // Printify blueprint variant ID — populated when the product variant is linked.
-    // Null for orders placed before Printify integration or for non-Printify products.
-    @Column(name = "printify_variant_id")
-    private Long printifyVariantId;
+    public Integer getUnitPriceCents() { return unitPriceCents; }
+    public Long getPrintifyVariantId() { return printifyVariantId; }
 
     public void setOrder(Order order) { this.order = order; }
-    public void setProductName(String productName) { this.productName = productName; }
-    public void setQuantity(Integer quantity) { this.quantity = quantity; }
-    public void setPrice(Double price) { this.price = price; }
     public void setPrintifyVariantId(Long printifyVariantId) { this.printifyVariantId = printifyVariantId; }
-
-    public Long getPrintifyVariantId() { return printifyVariantId; }
 }

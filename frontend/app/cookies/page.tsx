@@ -18,17 +18,17 @@ const SECTIONS = [
     body: [
       "District4 uses only essential storage mechanisms — those strictly required for the site to function correctly. No tracking, advertising, or profiling cookies are set.",
       "Shopping Cart — key: `d4-cart` (localStorage). Your cart items, quantities, prices, and product metadata are persisted in localStorage under this key. This allows your cart to survive page refreshes and navigation without requiring you to be signed in. Cart data never leaves your device unless you proceed through checkout.",
-      "User Session — key: `d4-session` (localStorage). When you sign in to your District4 account, your session token — containing your account ID, email, first name, and last name — is stored in localStorage under this key. This keeps you signed in across page navigations. Clicking 'Sign Out' in the navbar dropdown removes this key immediately and resets your cart state.",
-      "These two entries are the only data District4 stores locally on your device. No third-party scripts write to localStorage or set tracking cookies through our Site.",
+      "User Session: `JSESSIONID` (cookie). When you sign in, the server sets a random session ID in this cookie. Scripts on the page cannot read it, and your account details stay on the server. Signing out ends the session.",
+      "Security Token: `XSRF-TOKEN` (cookie). A random value that lets the server confirm a request came from this site and not another one.",
+      "These entries are the only data District4 stores on your device. No third-party scripts write to localStorage or set tracking cookies through our Site.",
     ],
   },
   {
     num: "03",
     title: "Session and Security Handling",
     body: [
-      "Your session token (`d4-session`) is a JSON object containing only your public profile fields — no passwords, payment data, or sensitive personal information is stored in localStorage. Passwords are never stored in the browser under any circumstances.",
-      "Because localStorage is accessible to any JavaScript running on the same origin, we follow strict Content Security Policy guidelines to prevent cross-site scripting. You should only log in to District4 through our official domain.",
-      "Sessions do not have a server-enforced expiry in the current implementation. To end your session, use the Sign Out button in the navbar. Clearing your browser's localStorage or using private/incognito mode will also terminate any active session.",
+      "Your browser holds only a session ID. Your name, email and account role stay on the server, and passwords are never stored in the browser.",
+      "Sessions end after a period of inactivity, when you sign out, or when you clear your cookies.",
     ],
   },
   {
@@ -106,10 +106,16 @@ export default function CookiesPage() {
                 <td className="px-4 py-3 text-xs text-muted-foreground">On clear / checkout</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-mono text-xs text-foreground">d4-session</td>
-                <td className="px-4 py-3 text-xs text-muted-foreground">localStorage</td>
-                <td className="px-4 py-3 text-xs text-muted-foreground">User session token</td>
-                <td className="px-4 py-3 text-xs text-muted-foreground">On sign out / clear</td>
+                <td className="px-4 py-3 font-mono text-xs text-foreground">JSESSIONID</td>
+                <td className="px-4 py-3 text-xs text-muted-foreground">Cookie</td>
+                <td className="px-4 py-3 text-xs text-muted-foreground">Keeps you signed in</td>
+                <td className="px-4 py-3 text-xs text-muted-foreground">On sign out / inactivity</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-3 font-mono text-xs text-foreground">XSRF-TOKEN</td>
+                <td className="px-4 py-3 text-xs text-muted-foreground">Cookie</td>
+                <td className="px-4 py-3 text-xs text-muted-foreground">Blocks forged requests</td>
+                <td className="px-4 py-3 text-xs text-muted-foreground">Session</td>
               </tr>
               <tr>
                 <td className="px-4 py-3 font-mono text-xs text-foreground">stripe.*</td>

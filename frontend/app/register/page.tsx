@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { useAuth } from "@/lib/authStore"
-import { apiUrl } from "@/lib/api"
+import { apiFetch, errorMessage } from "@/lib/api"
 
 const INPUT_CLS =
   "w-full border border-input bg-transparent px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -35,19 +35,14 @@ export default function RegisterPage() {
     }
 
     try {
-      const res = await fetch(apiUrl("/api/auth/register"), {
+      const res = await apiFetch("/api/auth/register", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ firstName, lastName, email, password }),
       })
 
-      const data = await res.json()
+      if (!res.ok) throw new Error(await errorMessage(res))
 
-      if (!res.ok) {
-        throw new Error(data.message ?? `Error ${res.status}`)
-      }
-
-      login(data)
+      login(await res.json())
       router.push("/")
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed. Please try again.")

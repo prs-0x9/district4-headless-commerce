@@ -6,18 +6,15 @@ import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { useCart } from "@/lib/cartStore"
 import { useAuth } from "@/lib/authStore"
-import { apiUrl } from "@/lib/api"
+import { estimateTotals, FREE_SHIPPING_THRESHOLD_CENTS } from "@/lib/pricing"
+import { apiFetch, errorMessage } from "@/lib/api"
 import { validateCheckout, type FieldErrors } from "@/lib/checkout-validation"
+import type { Order } from "@/lib/orders"
 import { formatPrice } from "@/lib/utils"
 
-const TAX_RATE = 0.08
-const FLAT_SHIPPING = 799
-const FREE_SHIPPING_THRESHOLD = 10000
-
 interface SuccessState {
-  orderId: number
-  trackingNumber: string
-  totalAmount: number
+  orderNumber: string
+  totalCents: number
 }
 
 const FIELD_ORDER: Array<keyof FieldErrors> = [
@@ -41,9 +38,7 @@ export default function CheckoutPage() {
 
   const fieldRefs = useRef<Partial<Record<keyof FieldErrors, HTMLElement | null>>>({})
 
-  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : FLAT_SHIPPING
-  const tax      = Math.round(subtotal * TAX_RATE)
-  const total    = subtotal + shipping + tax
+  const { shipping, tax, total } = estimateTotals(subtotal)
 
   function clearFieldError(field: keyof FieldErrors) {
     if (errors[field]) {
@@ -86,36 +81,30 @@ export default function CheckoutPage() {
     setErrors({})
     setSubmitting(true)
 
+    // No prices here: the server looks them up
     const payload = {
       customerName:    fields.fullName,
       email:           fields.email,
       shippingAddress: `${fields.street}, ${fields.city}, ${fields.state} ${fields.zip}`,
       items: items.map((item) => ({
-        productId:   item.id,
-        productName: item.name,
-        quantity:    item.quantity,
-        price:       item.price / 100,
+        productId: item.id,
+        quantity:  item.quantity,
       })),
     }
 
     try {
-      const res = await fetch(apiUrl("/api/orders"), {
+      const res = await apiFetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       })
 
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}))
-        throw new Error((body as { error?: string }).error ?? `Error ${res.status}`)
-      }
+      if (!res.ok) throw new Error(await errorMessage(res))
 
-      const data = await res.json() as { id: number; totalAmount: number }
+      const data = await res.json() as Order
       clearCart()
       setSuccess({
-        orderId:        data.id,
-        trackingNumber: `D4-${String(data.id).padStart(5, "0")}`,
-        totalAmount:    data.totalAmount,
+        orderNumber: `D4-${String(data.id).padStart(5, "0")}`,
+        totalCents:     data.totalCents,
       })
     } catch (err) {
       setOrderError(err instanceof Error ? err.message : "Something went wrong. Please try again.")
@@ -160,13 +149,13 @@ export default function CheckoutPage() {
           <p className="text-xs font-medium tracking-widest uppercase text-muted-foreground">Order Confirmed</p>
           <h1 className="mt-4 font-serif text-5xl tracking-tight text-foreground">Thank you.</h1>
           <p className="mx-auto mt-6 max-w-sm text-pretty leading-relaxed text-muted-foreground">
-            Your tracking number is:
+            Your order number is:
           </p>
           <p className="mt-3 font-mono text-2xl font-medium tracking-[0.2em] text-foreground">
-            {success.trackingNumber}
+            {success.orderNumber}
           </p>
           <p className="mt-2 font-mono text-xs text-muted-foreground">
-            Order #{success.orderId} · Total ${success.totalAmount.toFixed(2)}
+            Total {formatPrice(success.totalCents)}
           </p>
           <a href="/" className="mt-12 border border-foreground px-10 py-3 text-xs font-medium tracking-widest uppercase text-foreground transition-colors hover:bg-foreground hover:text-background">
             Continue Shopping
@@ -397,9 +386,9 @@ export default function CheckoutPage() {
               <p className="mt-3 text-center text-xs text-destructive">{orderError}</p>
             )}
 
-            {subtotal > 0 && subtotal < FREE_SHIPPING_THRESHOLD && (
+            {subtotal > 0 && subtotal < FREE_SHIPPING_THRESHOLD_CENTS && (
               <p className="mt-3 text-center text-xs text-muted-foreground">
-                Add {formatPrice(FREE_SHIPPING_THRESHOLD - subtotal)} more for free shipping
+                Add {formatPrice(FREE_SHIPPING_THRESHOLD_CENTS - subtotal)} more for free shipping
               </p>
             )}
           </aside>

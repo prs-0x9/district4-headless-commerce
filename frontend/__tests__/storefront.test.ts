@@ -11,6 +11,7 @@ import { describe, it, expect } from "vitest"
 import { cartReducer as reducer, type CartState } from "@/lib/cart-reducer"
 import { validateCheckout as validate } from "@/lib/checkout-validation"
 import { COLLECTIONS } from "@/lib/collections"
+import { estimateTotals } from "@/lib/pricing"
 import { formatPrice } from "@/lib/utils"
 
 const EMPTY: CartState = { items: [], isOpen: false }
@@ -377,5 +378,23 @@ describe("checkout form validation guardrails", () => {
     })
     // All seven fields should have errors
     expect(Object.keys(errs)).toHaveLength(7)
+  })
+})
+
+// ─── 9. Checkout estimate ────────────────────────────────────────────────────
+
+describe("estimateTotals (matches backend OrderServiceTest)", () => {
+  it("adds flat shipping and 8% tax", () => {
+    expect(estimateTotals(6800)).toEqual({ shipping: 799, tax: 544, total: 8143 })
+  })
+
+  it("makes shipping free from $100", () => {
+    expect(estimateTotals(10000).shipping).toBe(0)
+    expect(estimateTotals(9999).shipping).toBe(799)
+  })
+
+  it("rounds tax to the nearest cent", () => {
+    expect(estimateTotals(1807).tax).toBe(145)
+    expect(estimateTotals(1803).tax).toBe(144)
   })
 })

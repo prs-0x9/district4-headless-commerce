@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { X, Search } from "lucide-react"
-import { apiUrl } from "@/lib/api"
+import { apiFetch } from "@/lib/api"
 import { formatPrice } from "@/lib/utils"
 
 interface Product {
@@ -35,8 +35,8 @@ export function SearchModal({ open, onClose }: Props) {
   useEffect(() => {
     if (!open || allProducts.length > 0) return
     setLoading(true)
-    fetch(apiUrl("/api/products"))
-      .then((r) => r.json())
+    apiFetch("/api/products")
+      .then((r) => { if (!r.ok) throw new Error(); return r.json() })
       .then((data) => {
         setAllProducts(data.products ?? data)
         setLoading(false)

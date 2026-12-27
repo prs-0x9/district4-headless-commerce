@@ -9,7 +9,7 @@ const SECTIONS = [
     title: "Information We Collect",
     body: [
       "When you place an order on District4, we collect the information necessary to fulfill that order and keep you informed about it. This includes your full name, email address, shipping address, and phone number provided at checkout. We do not store your payment card details — payment processing is handled entirely by our payment processor (Stripe), which is PCI-DSS certified.",
-      "If you create an account, we store your name, email address, and a hashed record of your session token. We do not store plaintext passwords. If you subscribe to our newsletter, we retain only your email address for that purpose.",
+      "If you create an account, we store your name, email address, and a hashed version of your password. We do not store plaintext passwords. If you subscribe to our newsletter, we retain only your email address for that purpose.",
       "We may also collect standard web analytics data — your browser type, device category, and approximate geographic region based on your IP address. This data is collected in aggregate and is not tied to your personal identity.",
     ],
   },
@@ -26,7 +26,7 @@ const SECTIONS = [
     num: "03",
     title: "Cookie Tracking",
     body: [
-      "District4 uses cookies and browser storage to deliver a functional shopping experience. Essential cookies include your shopping cart state (stored in localStorage under the key `d4-cart`) and your authentication session (stored under `d4-session`). These are strictly necessary — the site cannot function correctly without them.",
+      "District4 uses cookies and browser storage to deliver a functional shopping experience. Essential cookies include your shopping cart state (stored in localStorage under the key `d4-cart`) and your sign-in session (stored in the `JSESSIONID` cookie). These are strictly necessary — the site cannot function correctly without them.",
       "We do not currently deploy third-party tracking or advertising cookies. If this changes, this policy will be updated and a consent prompt will be displayed before any non-essential cookies are set.",
       "You may clear cookies and localStorage at any time through your browser settings. Doing so will reset your cart and sign you out of any active session.",
     ],

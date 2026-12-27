@@ -1,18 +1,12 @@
 package com.district4.commerce.dto.order;
 
-public class OrderItemRequest {
-    private String productId;
-    private String productName;
-    private Integer quantity;
-    private Double price;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
-    public String getProductId() { return productId; }
-    public String getProductName() { return productName; }
-    public Integer getQuantity() { return quantity; }
-    public Double getPrice() { return price; }
-
-    public void setProductId(String productId) { this.productId = productId; }
-    public void setProductName(String productName) { this.productName = productName; }
-    public void setQuantity(Integer quantity) { this.quantity = quantity; }
-    public void setPrice(Double price) { this.price = price; }
-}
+/** What the customer wants. Deliberately has no price: the server looks that up. */
+public record OrderItemRequest(
+    @NotBlank String productId,
+    @NotNull @Min(1) @Max(99) Integer quantity
+) {}

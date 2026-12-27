@@ -1,21 +1,13 @@
 package com.district4.commerce.dto.auth;
 
-public class SessionResponse {
+import com.district4.commerce.model.Role;
+import com.district4.commerce.model.User;
 
-    private final Long id;
-    private final String email;
-    private final String firstName;
-    private final String lastName;
+/** The signed-in user as the frontend sees it. Never includes the password hash. */
+public record SessionResponse(Long id, String email, String firstName, String lastName, Role role) {
 
-    public SessionResponse(Long id, String email, String firstName, String lastName) {
-        this.id = id;
-        this.email = email;
-        this.firstName = firstName;
-        this.lastName = lastName;
+    public static SessionResponse from(User user) {
+        return new SessionResponse(
+            user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(), user.getRole());
     }
-
-    public Long getId() { return id; }
-    public String getEmail() { return email; }
-    public String getFirstName() { return firstName; }
-    public String getLastName() { return lastName; }
 }

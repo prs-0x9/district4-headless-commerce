@@ -1,9 +1,12 @@
 package com.district4.commerce.dto.checkout;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+
 import java.util.List;
 
 public class CheckoutRequest {
-    private List<CheckoutItem> items;
+    private List<@NotNull @Valid CheckoutItem> items;
     private String email;
     private ShippingAddress shippingAddress;
     private String shopId;

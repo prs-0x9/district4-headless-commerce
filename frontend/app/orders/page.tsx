@@ -1,31 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
-import { apiUrl } from "@/lib/api"
-
-interface OrderItemData {
-  id: number
-  productName: string
-  quantity: number
-  price: number
-}
-
-interface OrderData {
-  id: number
-  customerName: string
-  email: string
-  shippingAddress: string
-  totalAmount: number
-  orderDate: string
-  status: string
-  items: OrderItemData[]
-}
-
-function fmt(dollars: number) {
-  return `$${dollars.toFixed(2)}`
-}
+import { useAuth } from "@/lib/authStore"
+import { apiFetch } from "@/lib/api"
+import type { Order } from "@/lib/orders"
+import { formatPrice } from "@/lib/utils"
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", {
@@ -36,37 +17,19 @@ function formatDate(iso: string) {
 }
 
 export default function OrdersPage() {
-  const [email, setEmail] = useState("")
-  const [orders, setOrders] = useState<OrderData[] | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { session, hydrated } = useAuth()
+  const [orders, setOrders] = useState<Order[] | null>(null)
+  const [error, setError] = useState(false)
 
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setOrders(null)
-    setLoading(true)
+  useEffect(() => {
+    if (!session) return
+    apiFetch("/api/orders/mine")
+      .then((res) => { if (!res.ok) throw new Error(); return res.json() })
+      .then(setOrders)
+      .catch(() => setError(true))
+  }, [session])
 
-    try {
-      const res = await fetch(
-        apiUrl(`/api/orders/search?email=${encodeURIComponent(email.trim())}`),
-        { headers: { Accept: "application/json" } }
-      )
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}))
-        throw new Error(
-          (body as { message?: string }).message ?? `Error ${res.status}`
-        )
-      }
-      setOrders(await res.json())
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to look up orders. Please try again."
-      )
-    } finally {
-      setLoading(false)
-    }
-  }
+  if (!hydrated) return null
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -78,41 +41,32 @@ export default function OrdersPage() {
             Order History
           </p>
           <h1 className="mt-3 font-serif text-4xl tracking-tight text-foreground md:text-5xl">
-            Track your order
+            Your orders
           </h1>
           <p className="mx-auto mt-4 max-w-sm text-pretty leading-relaxed text-muted-foreground">
-            Enter the email address used at checkout to view your order history.
+            {session
+              ? `Orders placed with ${session.email}.`
+              : "Sign in to see the orders placed with your account."}
           </p>
         </div>
 
-        <form onSubmit={handleSearch} className="flex flex-col gap-3 sm:flex-row">
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@email.com"
-            autoComplete="email"
-            className="h-12 flex-1 border border-input bg-transparent px-4 text-sm text-foreground placeholder:text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-          <button
-            type="submit"
-            disabled={loading}
-            className="h-12 bg-foreground px-8 text-xs font-medium tracking-widest uppercase text-background transition-opacity hover:opacity-80 disabled:opacity-40"
-          >
-            {loading ? "Looking up…" : "Look up"}
-          </button>
-        </form>
+        {!session && (
+          <div className="flex justify-center">
+            <a href="/login" className="bg-foreground px-10 py-3 text-xs font-medium tracking-widest uppercase text-background transition-opacity hover:opacity-80">
+              Sign in
+            </a>
+          </div>
+        )}
 
         {error && (
-          <p className="mt-6 text-center text-sm text-destructive">{error}</p>
+          <p className="text-center text-sm text-destructive">Failed to load your orders. Please try again.</p>
         )}
 
         {orders !== null && (
           <div className="mt-12">
             {orders.length === 0 ? (
               <p className="text-center text-sm text-muted-foreground">
-                No orders found for this email.
+                You haven't placed any orders yet.
               </p>
             ) : (
               <ul className="space-y-6">
@@ -152,16 +106,19 @@ export default function OrdersPage() {
                             <span className="ml-2 text-muted-foreground">× {item.quantity}</span>
                           </span>
                           <span className="font-mono text-muted-foreground">
-                            {fmt(item.price * item.quantity)}
+                            {formatPrice(item.unitPriceCents * item.quantity)}
                           </span>
                         </li>
                       ))}
                     </ul>
 
+                    <p className="mt-4 text-right text-xs text-muted-foreground">
+                      Shipping {formatPrice(order.shippingCents)} · Tax {formatPrice(order.taxCents)}
+                    </p>
                     <div className="mt-4 flex justify-end border-t border-border pt-4">
                       <p className="text-sm font-medium text-foreground">
                         Total{" "}
-                        <span className="ml-2 font-mono">{fmt(order.totalAmount)}</span>
+                        <span className="ml-2 font-mono">{formatPrice(order.totalCents)}</span>
                       </p>
                     </div>
                   </li>
